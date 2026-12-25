@@ -34,6 +34,8 @@ The final 0.1.0 tarballs (`npm pack`) were installed into a clean isolated DSH W
 
 The 0.2.0 terminal tarball was installed the same way and passed the multi-terminal UI **25/25**, core regression **18/18**, and legacy migration **7/7** suites.
 
+The same 0.2.0 suites were then run with the packages installed from the public npm registry (`dsh plugin --profile web add dsh-system-files@0.1.0` and `dsh-system-terminal@0.2.0`) into another clean isolated profile: multi-terminal UI **25/25**, core regression **18/18**, and legacy migration **7/7** all passed.
+
 ## Reproducing browser checks
 
 Automated browser tests need a DSH Web instance you are willing to run in isolation. Set a throwaway `DSH_HOME`, start DSH from a test workspace, authenticate through the launch URL and drive Chromium with Playwright. Do not run shell/file mutation checks against a production profile. The repository's automated CI does not launch DSH; it covers build, static, unit and package guarantees so it stays fast and deterministic.
