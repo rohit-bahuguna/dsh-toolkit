@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Gerenciador de arquivos do sistema",
+    "description": "Navegue pelo sistema de arquivos do host pela entrada Files na barra lateral esquerda. Visualize textos, imagens e mídias; edite arquivos de texto; crie, envie, renomeie, baixe e exclua arquivos e pastas. Pastas são baixadas como .tar.gz. O acesso é restrito ao proprietário autenticado; a edição de texto é limitada a 2 MiB e o envio a 1 GiB."
+  }
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/rohit-bahuguna/dsh-toolkit/security/advisories/new
+    about: Please report security problems privately.
+  - name: Open Plugin Market
+    url: https://dshopen.org/
+    about: Browse more community plugins for DeepSeek Harness.

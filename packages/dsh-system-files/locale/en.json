@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "System file manager",
+    "description": "Browse the host file system from a Files entry in the left sidebar. View text, images, and media; edit text files; create, upload, rename, download, and delete files and folders. Folders download as .tar.gz. Access is limited to the authenticated owner; text editing is limited to 2 MiB and uploads to 1 GiB."
+  }
+}

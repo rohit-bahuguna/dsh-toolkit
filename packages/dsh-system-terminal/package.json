@@ -1,0 +1,72 @@
+{
+  "name": "dsh-system-terminal",
+  "version": "0.1.0",
+  "description": "A real Linux terminal for DeepSeek Harness: a persistent interactive shell in the left sidebar that can open in any workspace or folder.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "terminal",
+    "shell",
+    "xterm"
+  ],
+  "license": "MIT",
+  "author": "Rohit Bahuguna",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rohit-bahuguna/dsh-toolkit.git",
+    "directory": "packages/dsh-system-terminal"
+  },
+  "homepage": "https://rohit-bahuguna.github.io/dsh-toolkit/#terminal",
+  "bugs": {
+    "url": "https://github.com/rohit-bahuguna/dsh-toolkit/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "src",
+    "scripts"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-theme",
+        "@deepseek-ai/dsh-api-terminal-controller",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-context-menu"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "devDependencies": {
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,3 @@
+- insert:
+    - id: system-terminal
+      name: dsh-system-terminal

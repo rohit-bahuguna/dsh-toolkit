@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in DSH Toolkit does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Do not include tokens, private file contents or host details you would not share publicly.
+  - type: input
+    id: package
+    attributes:
+      label: Package and version
+      placeholder: dsh-system-terminal 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: dsh
+    attributes:
+      label: DSH version and OS/browser
+      placeholder: DSH 0.2.2-rc.5, Ubuntu 24.04, Chromium 140
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Be specific and minimal. Use a temporary folder for file or shell operations.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour and evidence
+      description: Logs, screenshots or console errors after removing personal information.
+    validations:
+      required: true

@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-25
+
+First public release.
+
+### Added
+
+- `dsh-system-terminal`: real PTY terminal in the left sidebar, persistent across page reloads, xterm.js rendering, light/dark theme support, resize, copy/paste chords, reconnect/exit/missing recovery, and one-time `cd` into a requested folder.
+- `dsh-system-terminal`: **Open terminal** item in every workspace's three-dot menu, plus a browser bridge for the Files manager.
+- `dsh-system-files`: system file manager in the left sidebar with browse, preview, edit, upload, download, rename and delete actions.
+- `dsh-system-files`: terminal button on file and folder rows; shown only when `dsh-system-terminal` is installed.
+- Open-source repository setup: MIT license, third-party notices, unit/metadata tests, ESLint/Prettier, CI, GitHub Pages website, security and contribution policies.

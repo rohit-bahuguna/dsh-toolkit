@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Systemdateimanager",
+    "description": "Dateien und Ordner auf dem Host über den Eintrag Files in der linken Seitenleiste durchsuchen. Text, Bilder und Medien anzeigen, Textdateien bearbeiten, Dateien und Ordner erstellen, hochladen, umbenennen, herunterladen und löschen. Ordner werden als .tar.gz heruntergeladen. Der Zugriff ist auf den authentifizierten Eigentümer beschränkt; Textbearbeitung ist auf 2 MiB und Uploads auf 1 GiB begrenzt."
+  }
+}

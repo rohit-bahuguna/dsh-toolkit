@@ -1,0 +1,28 @@
+name: Plugin or package proposal
+labels: [plugin]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Want to contribute a new plugin, skill or tool to DSH Toolkit? Tell us what it does and who it helps.
+  - type: input
+    id: name
+    attributes:
+      label: Proposed package or folder name
+      placeholder: dsh-...
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: Purpose
+      description: What problem does it solve for DeepSeek Harness users?
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: How it would work
+      description: Host/client surfaces, permissions it needs, and security considerations.
+    validations:
+      required: true

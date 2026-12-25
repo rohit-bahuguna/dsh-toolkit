@@ -1,0 +1,67 @@
+{
+  "name": "dsh-system-files",
+  "version": "0.1.0",
+  "description": "A full system file manager for DeepSeek Harness: browse, preview, edit, upload, download, rename and delete files and folders from the left sidebar.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "file-manager",
+    "files",
+    "system"
+  ],
+  "license": "MIT",
+  "author": "Rohit Bahuguna",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rohit-bahuguna/dsh-toolkit.git",
+    "directory": "packages/dsh-system-files"
+  },
+  "homepage": "https://rohit-bahuguna.github.io/dsh-toolkit/#files",
+  "bugs": {
+    "url": "https://github.com/rohit-bahuguna/dsh-toolkit/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "src",
+    "locale",
+    "scripts"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

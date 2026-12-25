@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Gestor de archivos del sistema",
+    "description": "Explora el sistema de archivos del host desde la entrada Files de la barra lateral izquierda. Visualiza texto, imágenes y medios; edita archivos de texto; crea, sube, cambia de nombre, descarga y elimina archivos y carpetas. Las carpetas se descargan como .tar.gz. Solo el propietario autenticado puede acceder; la edición de texto está limitada a 2 MiB y la carga a 1 GiB."
+  }
+}

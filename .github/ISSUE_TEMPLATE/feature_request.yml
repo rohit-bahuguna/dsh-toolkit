@@ -1,0 +1,28 @@
+name: Feature request
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share the problem first, then the change you have in mind. Small, focused requests are easiest to act on.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: input
+    id: package
+    attributes:
+      label: Related package (optional)
+      placeholder: dsh-system-files / dsh-system-terminal

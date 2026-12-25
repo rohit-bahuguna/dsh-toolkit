@@ -1,0 +1,14 @@
+node_modules/
+.pnpm-store/
+coverage/
+dist/
+*.tgz
+*.log
+.client.body.cjs
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

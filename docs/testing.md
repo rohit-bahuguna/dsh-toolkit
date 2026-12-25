@@ -1,0 +1,43 @@
+# Testing
+
+## Automated checks
+
+`pnpm verify` is the single local gate and the CI command:
+
+1. **ESLint** (`pnpm lint`) over source, tests, scripts and site assets.
+2. **Prettier check** (`pnpm format:check`).
+3. **Tests** (`pnpm test`): Node's test runner runs package unit tests and repository metadata tests:
+   - Terminal shell quoting round-trips through bash (spaces, quotes, glob characters, newlines, backslashes).
+   - Files parent-path handling for POSIX paths and Windows drive paths.
+   - Package manifests: public names, MIT license, repository metadata, `engines.dsh`, bundle patch, built client id, required artifacts, no local paths or old scope names, required root files.
+4. **Build** (`pnpm build`) and **artifact drift** (`pnpm check:built`): regenerated `client.js` files must match what is committed.
+5. **Pack check** (`pnpm check:pack`): `npm pack --dry-run --json` must include the built client, manifest, patch, README, LICENSE and icon, and exclude tests and tarballs.
+
+## Browser end-to-end checks
+
+Before publishing, both plugins were exercised in an **isolated** DeepSeek Harness instance (separate `DSH_HOME`, dedicated workspace folder, isolated port and headless Chromium) against DSH 0.2.2-rc.5 on Linux. The live production profile on the test machine was not touched.
+
+| Area                  | Result                                                                                                                                                                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Terminal core         | Sidebar order; PTY identity (`developer`, `/bin/bash`, `/dev/pts`); host file write; ANSI colour; resize and restore; `vim` save; `htop`; `sudo -n`; browser reload reattach (same PID); switch to Files and back; exit and New terminal; Close terminal ends process; light/dark theme; no console errors — 22/22 checks |
+| Terminal entry points | Workspace ⋯ menu contains `Open terminal` in order; opens shell with `pwd` equal to workspace folder; relaunch gives a fresh PID; Files directory button opens the exact folder (including spaces and apostrophe); Files file button opens the containing folder; existing Files actions remain — 10/10 checks            |
+| Quota                 | 11 consecutive exit → New terminal cycles produce 11 unique PIDs with one live bash child — 2/2 checks                                                                                                                                                                                                                    |
+| Host restart          | After stopping the isolated host, the saved terminal reports missing and New terminal recovers with a fresh shell — 6/6 functional checks (transient WebSocket errors while the host was deliberately down were expected)                                                                                                 |
+| Live-profile smoke    | Both bundles were picked up by an open Harness via its module graph/HMR without a server restart; the GUI listed the new workspace menu item and Files row buttons without plugin client errors                                                                                                                           |
+
+### Packed public packages
+
+The final 0.1.0 tarballs (`npm pack`) were installed into a clean isolated DSH Web profile and re-tested through the same browser scripts: terminal core **22/22 PASS**, entry points **10/10 PASS**, and the Files terminal-button feature detection **4/4 PASS** (button shown with Terminal bridge, hidden and restored across the availability event/reload).
+
+## Reproducing browser checks
+
+Automated browser tests need a DSH Web instance you are willing to run in isolation. Set a throwaway `DSH_HOME`, start DSH from a test workspace, authenticate through the launch URL and drive Chromium with Playwright. Do not run shell/file mutation checks against a production profile. The repository's automated CI does not launch DSH; it covers build, static, unit and package guarantees so it stays fast and deterministic.
+
+## Manual smoke checklist for a release
+
+1. Install both packages from the packed tarballs in a clean profile (`dsh plugin --profile web add <tarball>`), or from a checkout with `link:`.
+2. Open Terminal below Files; run `pwd`, `whoami`, a coloured `printf`, and `stty size`.
+3. Resize the viewport; run `vim` in a temporary folder and save; run `htop` then quit.
+4. Use workspace ⋯ → Open terminal and confirm `pwd`; use a Files directory and file row terminal button and confirm `pwd`.
+5. Reload the page; confirm the same shell PID. Close the terminal; confirm the process ended; exit a shell and use New terminal.
+6. Open the browser console; confirm no uncaught errors. Delete temporary test files.

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Gestionnaire de fichiers système",
+    "description": "Parcourez le système de fichiers de l'hôte depuis l'entrée Files de la barre latérale gauche. Affichez les textes, images et médias, modifiez les fichiers texte, créez, téléversez, renommez, téléchargez et supprimez fichiers et dossiers. Les dossiers sont téléchargés au format .tar.gz. Seul le propriétaire authentifié y a accès ; l'édition de texte est limitée à 2 MiB et les téléversements à 1 GiB."
+  }
+}
