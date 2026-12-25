@@ -15,7 +15,7 @@ Open-source plugins, skills and guides for [DeepSeek Harness](https://github.com
 | Package                                                         | What it does                                                                                                                                                                                                                 |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`dsh-system-terminal`](packages/dsh-system-terminal/README.md) | A multi-terminal Linux shell page in the left sidebar: a Terminals switcher, folder picker with new file/folder and file/folder upload, kill controls and folder-aware launch from the workspace menu and the Files manager. |
-| [`dsh-system-files`](packages/dsh-system-files/README.md)       | A full system file manager in the left sidebar: browse, preview, edit, upload, download, rename and delete files and folders.                                                                                                |
+| [`dsh-system-files`](packages/dsh-system-files/README.md)       | A full system file manager in the left sidebar: browse, preview in a compact large-content dialog, edit, upload, download, rename and delete files and folders.                                                              |
 
 More DSH plugins, skills and documentation will live in this repository as they are built. Each plugin is published as its own npm package, so you install only what you need.
 

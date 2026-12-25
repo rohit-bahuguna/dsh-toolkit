@@ -10,7 +10,7 @@ This is a community project and is not affiliated with DeepSeek.
 ## Features
 
 - **Files page** — browse the host filesystem from the sidebar: breadcrumbs, **Home**, **Root**, **Up**, and **Go to path**; filter the current folder and toggle hidden entries.
-- **View** — inline previews for text, images, audio and video; other types show metadata and can be opened/downloaded.
+- **View** — inline previews for text, images, audio and video; other types show metadata and can be opened/downloaded. Preview dialogs use a compact one-line metadata header (path, size, modified, permissions) so the document, image or media gets almost all of the dialog, while the footer keeps Open in new tab, Download, Edit and Close.
 - **Edit** — edit text files in place with conflict detection when the file changed on disk.
 - **Manage** — create files and folders, upload from the browser, rename, delete (with confirmation), download a file, or download a whole folder as `.tar.gz`.
 - **Open terminal** — each file and folder row gets a terminal button. A folder opens a shell in itself; a file opens a shell in its containing folder. The button appears only when [DSH System Terminal](../dsh-system-terminal/README.md) is installed.
@@ -41,7 +41,7 @@ dsh plugin --profile web add link:packages/dsh-system-files
 ## Usage
 
 1. Open **Files** in the left sidebar.
-2. Click a folder to enter it; click a file to preview it.
+2. Click a folder to enter it; click a file to preview it in the large preview dialog with its metadata in a compact header.
 3. Use the row buttons to view, download, open a terminal, rename or delete an item.
 4. Use **New file**, **New folder**, and **Upload** in the toolbar to add items to the current folder.
 5. In a text preview, choose **Edit**, change the content and press **Save** (or `Ctrl`/`Cmd` + `S`).

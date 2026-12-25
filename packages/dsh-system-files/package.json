@@ -1,7 +1,7 @@
 {
   "name": "dsh-system-files",
-  "version": "0.1.0",
-  "description": "A full system file manager for DeepSeek Harness: browse, preview, edit, upload, download, rename and delete files and folders from the left sidebar.",
+  "version": "0.1.1",
+  "description": "A full system file manager for DeepSeek Harness: browse, preview, edit, upload, download, rename and delete files and folders from the left sidebar with a compact preview layout.",
   "keywords": [
     "deepseek-harness",
     "dsh",

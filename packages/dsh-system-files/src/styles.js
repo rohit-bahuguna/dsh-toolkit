@@ -696,6 +696,32 @@ export const CSS = String.raw`
   width: min(920px, calc(100vw - 32px));
 }
 
+.dsfm-modalPreview {
+  width: min(980px, calc(100vw - 32px));
+  height: min(760px, calc(100dvh - 32px));
+  max-height: min(760px, calc(100dvh - 32px));
+}
+
+.dsfm-modalPreview .dsfm-modalHeader {
+  align-items: center;
+  padding: 6px 16px 2px;
+}
+
+.dsfm-modalPreview .dsfm-modalTitle {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.dsfm-modalPreview .dsfm-closeButton {
+  margin: 0 -4px 0 0;
+}
+
+.dsfm-modalPreview .dsfm-modalBody {
+  gap: 6px;
+  padding: 0 16px 10px;
+  overflow: hidden;
+}
+
 .dsfm-modalHeader {
   display: flex;
   flex: none;
@@ -824,6 +850,49 @@ export const CSS = String.raw`
   white-space: pre-wrap;
 }
 
+.dsfm-previewMeta {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.dsfm-previewMetaItem {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.dsfm-previewMetaPath {
+  flex: 1 1 220px;
+}
+
+.dsfm-previewMetaFull {
+  flex: 1 1 100%;
+}
+
+.dsfm-previewMetaLabel {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.dsfm-previewMetaItem code {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dsfm-textView,
 .dsfm-editor {
   width: 100%;
@@ -910,6 +979,48 @@ export const CSS = String.raw`
   text-align: center;
   font-size: 13px;
   line-height: 20px;
+}
+
+.dsfm-modalPreview .dsfm-loading {
+  flex: 1;
+  min-height: 0;
+}
+
+.dsfm-modalPreview .dsfm-textView {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.dsfm-modalPreview .dsfm-editor {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.dsfm-modalPreview .dsfm-editBar {
+  flex: none;
+}
+
+.dsfm-modalPreview .dsfm-media {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  padding: 8px;
+}
+
+.dsfm-modalPreview .dsfm-media img,
+.dsfm-modalPreview .dsfm-media video {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.dsfm-modalPreview .dsfm-previewPlaceholder {
+  flex: 1;
+  min-height: 0;
 }
 
 .dsfm-discard {
@@ -1014,6 +1125,20 @@ export const CSS = String.raw`
 
   .dsfm-modalBody {
     padding: 0 16px 14px;
+  }
+
+  .dsfm-modalPreview {
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .dsfm-modalPreview .dsfm-modalHeader {
+    padding: 6px 12px 2px;
+  }
+
+  .dsfm-modalPreview .dsfm-modalBody {
+    padding: 0 12px 8px;
   }
 
   .dsfm-modalFooter {

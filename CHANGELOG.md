@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - `dsh-system-terminal` 0.3.0: the folder picker now lists files as well as folders and can create a new file or folder and upload files or a whole folder (with nested files) in any folder it is browsing. File uploads use numbered names instead of overwriting, and uploads are capped at 1 GiB per file. The picker uses owner-only `/api/system-terminal/list`, `create` and `upload` routes on DSH's authenticated connection instead of the workspace directory service.
 
+### Changed
+
+- `dsh-system-files` 0.1.1: the preview dialog for every file type now uses a compact single-line metadata header (path, size, modified, permissions) and a full-height flexible content area, so images, documents, text and media get most of the dialog while the existing footer actions stay unchanged.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added

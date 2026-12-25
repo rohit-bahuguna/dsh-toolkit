@@ -289,7 +289,7 @@ function Icon({ name, size = 16, className }) {
   }
 }
 
-function Dialog({ title, onClose, children, footer, wide = false, closeDisabled = false, t, testId }) {
+function Dialog({ title, onClose, children, footer, wide = false, preview = false, closeDisabled = false, t, testId }) {
   const titleId = useId()
   const panelRef = useRef(null)
   const onCloseRef = useRef(onClose)
@@ -363,7 +363,7 @@ function Dialog({ title, onClose, children, footer, wide = false, closeDisabled 
     >
       <div
         ref={panelRef}
-        className={cx('dsfm-modal', wide && 'dsfm-modalWide')}
+        className={cx('dsfm-modal', wide && 'dsfm-modalWide', preview && 'dsfm-modalPreview')}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -818,33 +818,27 @@ function PreviewDialog({ entry, initialMode = 'view', onSaved, onDownload, onClo
             </span>
           </div>
         ) : null}
-        <div className="dsfm-meta">
-          <div className="dsfm-metaItem dsfm-metaItemFull">
-            <span className="dsfm-metaLabel">{t('path')}</span>
-            <span className="dsfm-metaValue">
-              <code>{file.path}</code>
-            </span>
+        <div className="dsfm-previewMeta">
+          <div className="dsfm-previewMetaItem dsfm-previewMetaPath">
+            <span className="dsfm-previewMetaLabel">{t('path')}</span>
+            <code title={file.path}>{file.path}</code>
           </div>
-          <div className="dsfm-metaItem">
-            <span className="dsfm-metaLabel">{t('size')}</span>
-            <span className="dsfm-metaValue">{formatBytes(file.size)}</span>
+          <div className="dsfm-previewMetaItem">
+            <span className="dsfm-previewMetaLabel">{t('size')}</span>
+            <span>{formatBytes(file.size)}</span>
           </div>
-          <div className="dsfm-metaItem">
-            <span className="dsfm-metaLabel">{t('modified')}</span>
-            <span className="dsfm-metaValue">{formatDate(file.mtimeMs)}</span>
+          <div className="dsfm-previewMetaItem">
+            <span className="dsfm-previewMetaLabel">{t('modified')}</span>
+            <span>{formatDate(file.mtimeMs)}</span>
           </div>
-          <div className="dsfm-metaItem">
-            <span className="dsfm-metaLabel">{t('permissions')}</span>
-            <span className="dsfm-metaValue">
-              <code>{file.permissions}</code>
-            </span>
+          <div className="dsfm-previewMetaItem">
+            <span className="dsfm-previewMetaLabel">{t('permissions')}</span>
+            <code>{file.permissions}</code>
           </div>
           {file.symbolic && file.linkTarget !== undefined ? (
-            <div className="dsfm-metaItem dsfm-metaItemFull">
-              <span className="dsfm-metaLabel">{t('symlinkLabel')}</span>
-              <span className="dsfm-metaValue">
-                <code>{file.linkTarget}</code>
-              </span>
+            <div className="dsfm-previewMetaItem dsfm-previewMetaFull">
+              <span className="dsfm-previewMetaLabel">{t('symlinkLabel')}</span>
+              <code title={file.linkTarget}>{file.linkTarget}</code>
             </div>
           ) : null}
         </div>
@@ -1015,6 +1009,7 @@ function PreviewDialog({ entry, initialMode = 'view', onSaved, onDownload, onClo
       footer={footer}
       closeDisabled={saving}
       wide
+      preview
       t={t}
       testId="files-preview-dialog"
     >

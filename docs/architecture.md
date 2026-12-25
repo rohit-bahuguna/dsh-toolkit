@@ -57,7 +57,7 @@ The host half registers authenticated routes on DSH's owner-only fetch channel (
 | `delete`   | POST   | Delete a file or directory tree            |
 | `upload`   | POST   | Stream an upload (max 1 GiB)               |
 
-All filesystem work uses Node built-ins with the Harness process user's permissions. The browser half (`src/client.jsx`) owns the UI, dialogs, drag-free uploads and previews; it talks only to those owner-only routes. Text previews and inline media are served with `nosniff` and a sandboxed `Content-Security-Policy` so HTML/SVG cannot run in the Harness origin.
+All filesystem work uses Node built-ins with the Harness process user's permissions. The browser half (`src/client.jsx`) owns the UI, dialogs, drag-free uploads and previews; it talks only to those owner-only routes. The preview dialog uses a dedicated tall layout (class `dsfm-modalPreview`) with a compact one-line metadata strip and a flexible content area so the file view takes the remaining height. Text previews and inline media are served with `nosniff` and a sandboxed `Content-Security-Policy` so HTML/SVG cannot run in the Harness origin.
 
 The Files plugin's terminal button calls the optional Terminal bridge described above instead of dispatching DOM events directly in new releases. If Terminal is not installed the button is not rendered.
 

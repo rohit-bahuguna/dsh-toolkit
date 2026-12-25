@@ -739,6 +739,32 @@ var CSS = String.raw`
   width: min(920px, calc(100vw - 32px));
 }
 
+.dsfm-modalPreview {
+  width: min(980px, calc(100vw - 32px));
+  height: min(760px, calc(100dvh - 32px));
+  max-height: min(760px, calc(100dvh - 32px));
+}
+
+.dsfm-modalPreview .dsfm-modalHeader {
+  align-items: center;
+  padding: 6px 16px 2px;
+}
+
+.dsfm-modalPreview .dsfm-modalTitle {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.dsfm-modalPreview .dsfm-closeButton {
+  margin: 0 -4px 0 0;
+}
+
+.dsfm-modalPreview .dsfm-modalBody {
+  gap: 6px;
+  padding: 0 16px 10px;
+  overflow: hidden;
+}
+
 .dsfm-modalHeader {
   display: flex;
   flex: none;
@@ -867,6 +893,49 @@ var CSS = String.raw`
   white-space: pre-wrap;
 }
 
+.dsfm-previewMeta {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.dsfm-previewMetaItem {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.dsfm-previewMetaPath {
+  flex: 1 1 220px;
+}
+
+.dsfm-previewMetaFull {
+  flex: 1 1 100%;
+}
+
+.dsfm-previewMetaLabel {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.dsfm-previewMetaItem code {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dsfm-textView,
 .dsfm-editor {
   width: 100%;
@@ -953,6 +1022,48 @@ var CSS = String.raw`
   text-align: center;
   font-size: 13px;
   line-height: 20px;
+}
+
+.dsfm-modalPreview .dsfm-loading {
+  flex: 1;
+  min-height: 0;
+}
+
+.dsfm-modalPreview .dsfm-textView {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.dsfm-modalPreview .dsfm-editor {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.dsfm-modalPreview .dsfm-editBar {
+  flex: none;
+}
+
+.dsfm-modalPreview .dsfm-media {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  padding: 8px;
+}
+
+.dsfm-modalPreview .dsfm-media img,
+.dsfm-modalPreview .dsfm-media video {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.dsfm-modalPreview .dsfm-previewPlaceholder {
+  flex: 1;
+  min-height: 0;
 }
 
 .dsfm-discard {
@@ -1057,6 +1168,20 @@ var CSS = String.raw`
 
   .dsfm-modalBody {
     padding: 0 16px 14px;
+  }
+
+  .dsfm-modalPreview {
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .dsfm-modalPreview .dsfm-modalHeader {
+    padding: 6px 12px 2px;
+  }
+
+  .dsfm-modalPreview .dsfm-modalBody {
+    padding: 0 12px 8px;
   }
 
   .dsfm-modalFooter {
@@ -1459,7 +1584,7 @@ function Icon({ name, size = 16, className }) {
       return null;
   }
 }
-function Dialog({ title, onClose, children, footer, wide = false, closeDisabled = false, t, testId }) {
+function Dialog({ title, onClose, children, footer, wide = false, preview = false, closeDisabled = false, t, testId }) {
   const titleId = useId();
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -1534,7 +1659,7 @@ function Dialog({ title, onClose, children, footer, wide = false, closeDisabled 
         "div",
         {
           ref: panelRef,
-          className: cx("dsfm-modal", wide && "dsfm-modalWide"),
+          className: cx("dsfm-modal", wide && "dsfm-modalWide", preview && "dsfm-modalPreview"),
           role: "dialog",
           "aria-modal": "true",
           "aria-labelledby": titleId,
@@ -1843,7 +1968,7 @@ function PreviewDialog({ entry, initialMode = "view", onSaved, onDownload, onClo
         onClick: () => void save(true)
       },
       t("overwrite")
-    )) : null)) : null, /* @__PURE__ */ React.createElement("div", { className: "dsfm-meta" }, /* @__PURE__ */ React.createElement("div", { className: "dsfm-metaItem dsfm-metaItemFull" }, /* @__PURE__ */ React.createElement("span", { className: "dsfm-metaLabel" }, t("path")), /* @__PURE__ */ React.createElement("span", { className: "dsfm-metaValue" }, /* @__PURE__ */ React.createElement("code", null, file.path))), /* @__PURE__ */ React.createElement("div", { className: "dsfm-metaItem" }, /* @__PURE__ */ React.createElement("span", { className: "dsfm-metaLabel" }, t("size")), /* @__PURE__ */ React.createElement("span", { className: "dsfm-metaValue" }, formatBytes(file.size))), /* @__PURE__ */ React.createElement("div", { className: "dsfm-metaItem" }, /* @__PURE__ */ React.createElement("span", { className: "dsfm-metaLabel" }, t("modified")), /* @__PURE__ */ React.createElement("span", { className: "dsfm-metaValue" }, formatDate(file.mtimeMs))), /* @__PURE__ */ React.createElement("div", { className: "dsfm-metaItem" }, /* @__PURE__ */ React.createElement("span", { className: "dsfm-metaLabel" }, t("permissions")), /* @__PURE__ */ React.createElement("span", { className: "dsfm-metaValue" }, /* @__PURE__ */ React.createElement("code", null, file.permissions))), file.symbolic && file.linkTarget !== void 0 ? /* @__PURE__ */ React.createElement("div", { className: "dsfm-metaItem dsfm-metaItemFull" }, /* @__PURE__ */ React.createElement("span", { className: "dsfm-metaLabel" }, t("symlinkLabel")), /* @__PURE__ */ React.createElement("span", { className: "dsfm-metaValue" }, /* @__PURE__ */ React.createElement("code", null, file.linkTarget))) : null), file.preview === "text" ? mode === "edit" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "dsfm-editBar" }, /* @__PURE__ */ React.createElement("span", null, t("lines", { count: String(draft.split("\n").length) })), dirty ? /* @__PURE__ */ React.createElement("span", null, t("unsaved")) : null), /* @__PURE__ */ React.createElement(
+    )) : null)) : null, /* @__PURE__ */ React.createElement("div", { className: "dsfm-previewMeta" }, /* @__PURE__ */ React.createElement("div", { className: "dsfm-previewMetaItem dsfm-previewMetaPath" }, /* @__PURE__ */ React.createElement("span", { className: "dsfm-previewMetaLabel" }, t("path")), /* @__PURE__ */ React.createElement("code", { title: file.path }, file.path)), /* @__PURE__ */ React.createElement("div", { className: "dsfm-previewMetaItem" }, /* @__PURE__ */ React.createElement("span", { className: "dsfm-previewMetaLabel" }, t("size")), /* @__PURE__ */ React.createElement("span", null, formatBytes(file.size))), /* @__PURE__ */ React.createElement("div", { className: "dsfm-previewMetaItem" }, /* @__PURE__ */ React.createElement("span", { className: "dsfm-previewMetaLabel" }, t("modified")), /* @__PURE__ */ React.createElement("span", null, formatDate(file.mtimeMs))), /* @__PURE__ */ React.createElement("div", { className: "dsfm-previewMetaItem" }, /* @__PURE__ */ React.createElement("span", { className: "dsfm-previewMetaLabel" }, t("permissions")), /* @__PURE__ */ React.createElement("code", null, file.permissions)), file.symbolic && file.linkTarget !== void 0 ? /* @__PURE__ */ React.createElement("div", { className: "dsfm-previewMetaItem dsfm-previewMetaFull" }, /* @__PURE__ */ React.createElement("span", { className: "dsfm-previewMetaLabel" }, t("symlinkLabel")), /* @__PURE__ */ React.createElement("code", { title: file.linkTarget }, file.linkTarget)) : null), file.preview === "text" ? mode === "edit" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "dsfm-editBar" }, /* @__PURE__ */ React.createElement("span", null, t("lines", { count: String(draft.split("\n").length) })), dirty ? /* @__PURE__ */ React.createElement("span", null, t("unsaved")) : null), /* @__PURE__ */ React.createElement(
       "textarea",
       {
         className: "dsfm-editor",
@@ -1890,6 +2015,7 @@ function PreviewDialog({ entry, initialMode = "view", onSaved, onDownload, onClo
       footer,
       closeDisabled: saving,
       wide: true,
+      preview: true,
       t,
       testId: "files-preview-dialog"
     },
