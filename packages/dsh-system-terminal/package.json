@@ -1,7 +1,7 @@
 {
   "name": "dsh-system-terminal",
-  "version": "0.1.0",
-  "description": "A real Linux terminal for DeepSeek Harness: a persistent interactive shell in the left sidebar that can open in any workspace or folder.",
+  "version": "0.2.0",
+  "description": "A real Linux terminal for DeepSeek Harness: a multi-terminal sidebar page with folder-aware launch from workspaces and files.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -53,7 +53,8 @@
         "@deepseek-ai/dsh-client-ui-theme",
         "@deepseek-ai/dsh-api-terminal-controller",
         "@deepseek-ai/dsh-api-session-controller",
-        "@deepseek-ai/dsh-client-ui-context-menu"
+        "@deepseek-ai/dsh-client-ui-context-menu",
+        "@deepseek-ai/dsh-client-ui-workspace"
       ]
     }
   },

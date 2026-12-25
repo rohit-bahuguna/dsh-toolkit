@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+### Added
+
+- `dsh-system-terminal`: multi-terminal page with a **Terminals** list to switch between independent shells, each keeping its own process, working directory and screen while hidden.
+- `dsh-system-terminal`: folder picker for new terminals (Home, typed path, folder rows, **Open in this folder**), per-row kill, and **Kill all terminals** with confirmation.
+- `dsh-system-terminal`: per-chat persisted terminal lists and active selection; old single-terminal bindings migrate into the new list without losing the live shell.
+
+### Changed
+
+- `dsh-system-terminal`: workspace and Files launch actions now **append** terminals to the list instead of replacing the current shell; each terminal applies its requested folder once when its shell becomes writable.
+- `dsh-system-terminal`: Files integration now uses the optional browser bridge and availability events; the legacy `system-terminal:open-at` event is still supported.
+
 ## [0.1.0] - 2026-12-25
 
 First public release.

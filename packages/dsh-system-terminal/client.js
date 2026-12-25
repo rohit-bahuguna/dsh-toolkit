@@ -39,6 +39,7 @@ __export(client_exports, {
 });
 module.exports = __toCommonJS(client_exports);
 var React = __toESM(require("react"), 1);
+var import_react_dom = require("react-dom");
 
 // ../../node_modules/.pnpm/@xterm+xterm@6.0.0/node_modules/@xterm/xterm/lib/xterm.mjs
 var zs = Object.defineProperty;
@@ -9469,7 +9470,9 @@ var xterm_default = `/**
 // src/styles.js
 var CSS = String.raw`
 .stmt-page,
-.stmt-page * {
+.stmt-page *,
+.stmt-modal,
+.stmt-modal * {
   box-sizing: border-box;
 }
 
@@ -9488,11 +9491,15 @@ var CSS = String.raw`
   line-height: 1.5;
 }
 
-.stmt-page button {
+.stmt-page button,
+.stmt-modal button,
+.stmt-modal input {
   font-family: inherit;
 }
 
-.stmt-page button:focus-visible {
+.stmt-page button:focus-visible,
+.stmt-modal button:focus-visible,
+.stmt-modal input:focus-visible {
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 2px;
 }
@@ -9505,7 +9512,7 @@ var CSS = String.raw`
   justify-content: space-between;
   gap: 8px 12px;
   padding: 9px 16px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.25)));
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.25)));
 }
 
 .stmt-heading {
@@ -9537,45 +9544,29 @@ var CSS = String.raw`
   text-overflow: ellipsis;
 }
 
-.stmt-actions {
+.stmt-workspace {
   display: flex;
-  flex: none;
-  gap: 8px;
-  margin-inline-start: auto;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }
 
-.stmt-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.35));
-  border-radius: var(--dsw-radius-sm, 6px);
-  color: inherit;
-  background: var(--dsw-alias-button-elevated-fill, transparent);
-  font-size: 12px;
-  line-height: 20px;
-  white-space: nowrap;
-  cursor: pointer;
+.stmt-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
-@media (hover: hover) {
-  .stmt-button:hover {
-    background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12));
-  }
-}
-
-.stmt-buttonPrimary {
-  border-color: transparent;
-  color: var(--dsw-alias-label-primary-inverted, #fff);
-  background: var(--dsw-alias-state-business-primary, #4d6bfe);
-}
-
-@media (hover: hover) {
-  .stmt-buttonPrimary:hover {
-    background: var(--dsw-alias-state-business-primary, #4d6bfe);
-    filter: brightness(1.06);
-  }
+.stmt-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .stmt-root {
@@ -9593,15 +9584,10 @@ var CSS = String.raw`
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.25)));
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.25)));
   color: var(--dsw-alias-label-secondary);
   background: var(--dsw-alias-bg-l2);
   font-size: 12px;
-}
-
-.stmt-status .stmt-button {
-  padding: 2px 8px;
-  line-height: 18px;
 }
 
 .stmt-error {
@@ -9639,7 +9625,7 @@ var CSS = String.raw`
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
   min-height: 0;
   padding: 24px;
   overflow: auto;
@@ -9651,14 +9637,477 @@ var CSS = String.raw`
 }
 
 .stmt-empty p {
-  max-width: 44ch;
+  max-width: 46ch;
   margin: 0;
   line-height: 1.6;
+}
+
+.stmt-emptyTitle {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.stmt-emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.stmt-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.35));
+  border-radius: var(--dsw-radius-sm, 6px);
+  color: inherit;
+  background: var(--dsw-alias-button-elevated-fill, transparent);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stmt-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .stmt-button:not(:disabled):hover {
+    background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12));
+  }
+}
+
+.stmt-buttonPrimary {
+  border-color: transparent;
+  color: var(--dsw-alias-label-primary-inverted, #fff);
+  background: var(--dsw-alias-state-business-primary, #4d6bfe);
+}
+
+@media (hover: hover) {
+  .stmt-buttonPrimary:not(:disabled):hover {
+    background: var(--dsw-alias-state-business-primary, #4d6bfe);
+    filter: brightness(1.06);
+  }
+}
+
+.stmt-buttonDanger {
+  border-color: transparent;
+  color: var(--dsw-alias-label-primary-inverted, #fff);
+  background: var(--dsw-alias-state-error-primary, #c9302c);
+}
+
+@media (hover: hover) {
+  .stmt-buttonDanger:not(:disabled):hover {
+    background: var(--dsw-alias-state-error-primary, #c9302c);
+    filter: brightness(1.06);
+  }
+}
+
+.stmt-iconButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 6px);
+  color: var(--dsw-alias-label-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .stmt-iconButton:hover {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12));
+  }
+}
+
+.stmt-sidebar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 264px;
+  min-height: 0;
+  border-left: 0.5px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.25)));
+  background: var(--dsw-alias-bg-l2);
+}
+
+.stmt-sidebarHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px 7px 12px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.25)));
+}
+
+.stmt-sidebarTitle {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stmt-sidebarCount {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stmt-sidebarActions {
+  display: inline-flex;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+.stmt-terminalList {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.stmt-terminalItem {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: var(--dsw-radius-md, 7px);
+  color: var(--dsw-alias-label-primary);
+}
+
+.stmt-terminalItem:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12));
+}
+
+.stmt-terminalItemActive {
+  background: var(--dsw-alias-bg-base);
+  box-shadow: inset 2px 0 0 var(--dsw-alias-state-business-primary, #4d6bfe);
+}
+
+.stmt-terminalItemActive:hover {
+  background: var(--dsw-alias-bg-base);
+}
+
+.stmt-terminalSelect {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 4px 7px 9px;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stmt-terminalIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.stmt-terminalText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.stmt-terminalName {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.stmt-terminalPath {
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.stmt-terminalKill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 6px);
+  color: var(--dsw-alias-label-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.stmt-terminalKill:hover {
+  color: var(--dsw-alias-state-error-primary, #c9302c);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #c9302c) 12%, transparent);
+}
+
+.stmt-modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--dsw-alias-bg-mask-1);
+  backdrop-filter: blur(2px);
+}
+
+.stmt-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(620px, calc(100vw - 32px));
+  max-height: min(720px, calc(100dvh - 32px));
+  overflow: hidden;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-xl, 16px);
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-overlay);
+  box-shadow: var(--dsw-elevation-prominent);
+}
+
+.stmt-modalNarrow {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.stmt-modalHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 12px 10px 20px;
+}
+
+.stmt-modalTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.stmt-pathForm {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px 10px;
+}
+
+.stmt-pathInput {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm, 6px);
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+  font-size: 13px;
+}
+
+.stmt-crumbs {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px;
+  max-height: 64px;
+  padding: 0 20px 8px;
+  overflow: auto;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.stmt-crumbWrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.stmt-crumbSep {
+  padding: 0 1px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.stmt-crumb {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--dsw-alias-label-secondary);
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.stmt-crumb:hover {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12));
+}
+
+.stmt-dirList {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  padding: 8px 10px;
+  overflow-y: auto;
+  border-top: 0.5px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.25)));
+}
+
+.stmt-dirRow {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 6px);
+  color: inherit;
+  background: transparent;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stmt-dirRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12));
+}
+
+.stmt-dirIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.stmt-dirName {
+  overflow: hidden;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.stmt-dirStatus {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+}
+
+.stmt-dirError {
+  color: var(--dsw-alias-state-error-primary, #c9302c);
+  overflow-wrap: anywhere;
+}
+
+.stmt-modalFooter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px 16px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1, var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.25)));
+}
+
+.stmt-modalPath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.stmt-modalActions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.stmt-modalActionsEnd {
+  margin-inline-start: auto;
+}
+
+.stmt-modalBody {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 20px 20px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.stmt-modalBody p {
+  margin: 0;
+}
+
+.stmt-srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 760px) {
+  .stmt-workspace {
+    flex-direction: column;
+  }
+  .stmt-sidebar {
+    width: auto;
+    max-height: 36%;
+    border-top: 0.5px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.25)));
+    border-left: 0;
+  }
 }
 
 @media (pointer: coarse) {
   .stmt-button {
     padding: 8px 12px;
+  }
+  .stmt-iconButton {
+    width: 32px;
+    height: 32px;
+  }
+  .stmt-terminalKill {
+    width: 30px;
+    height: 30px;
   }
 }
 
@@ -9789,17 +10238,16 @@ var { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStor
 var PANEL_ID = "system-terminal";
 var NS = "systemTerminal";
 var SESSION_STORAGE_KEY = "system-terminal:last-session";
-var GENERATION_PREFIX = "system-terminal:generation:";
-var TARGET_PREFIX = "system-terminal:target:";
+var TERMINALS_PREFIX = "system-terminal:terminals:";
+var ACTIVE_PREFIX = "system-terminal:active:";
+var LEGACY_GENERATION_PREFIX = "system-terminal:generation:";
+var LEGACY_TARGET_PREFIX = "system-terminal:target:";
 var LAUNCH_EVENT = "system-terminal:open-at";
 var ICON_KEY = "system-terminal.terminal";
 var TYPED_INPUT_WINDOW_MS = 250;
 var INPUT_GESTURES = ["keydown", "beforeinput", "paste", "compositionend", "drop", "mousedown", "touchstart"];
 var FOCUS_REPORTS = /* @__PURE__ */ new Set(["\x1B[I", "\x1B[O"]);
 var TERMINAL_FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-var EMPTY_STATE = Object.freeze({ phase: "idle", writable: false });
-var NO_SUBSCRIBE = () => () => {
-};
 var en2 = {
   panel: "Terminal",
   title: "Terminal",
@@ -9827,11 +10275,31 @@ var en2 = {
   "issue.invalidOutput": "The terminal produced invalid output.",
   "issue.terminalLimit": "The terminal limit is reached. Close an unused terminal.",
   "issue.missingTerminal": "This terminal is no longer available.",
-  "issue.view": "The terminal view failed."
+  "issue.view": "The terminal view failed.",
+  terminals: "Terminals",
+  killTerminal: "Kill terminal",
+  killTerminalNamed: "Kill {name}",
+  killAllTerminals: "Kill all terminals",
+  killAllTitle: "Kill all terminals?",
+  killAllBody: "This stops all {count} terminals open in this page. Terminals in the right sidebar are not affected.",
+  killAllConfirm: "Kill all",
+  cancel: "Cancel",
+  close: "Close",
+  removeTerminal: "Remove terminal",
+  emptyTerminalsTitle: "No terminals open",
+  emptyTerminalsBody: "Open a new terminal in the folder you choose.",
+  folderPickerTitle: "New terminal \u2014 choose a folder",
+  folderPath: "Folder path",
+  go: "Go",
+  home: "Home",
+  openThisFolder: "Open in this folder",
+  loadingFolders: "Loading folders\u2026",
+  foldersEmpty: "No subfolders here.",
+  folderLoadError: "Could not list this folder: {message}"
 };
 var rememberedSession;
 var launchSequence = 0;
-var launchRequest = null;
+var pendingLaunches = [];
 var launchListeners = /* @__PURE__ */ new Set();
 function storageGet(key) {
   try {
@@ -9846,27 +10314,22 @@ function storageSet(key, value) {
   } catch {
   }
 }
-function storageRemove(key) {
-  try {
-    window.localStorage.removeItem(key);
-  } catch {
-  }
-}
 function rememberSession(sessionId) {
   if (typeof sessionId !== "string" || sessionId.length === 0) return;
   rememberedSession = sessionId;
   storageSet(SESSION_STORAGE_KEY, sessionId);
 }
-function generationKey(sessionId) {
-  return GENERATION_PREFIX + sessionId;
+function terminalsKey(sessionId) {
+  return TERMINALS_PREFIX + sessionId;
 }
-function readGeneration(sessionId) {
-  const raw = storageGet(generationKey(sessionId));
-  const parsed = raw === null ? 0 : Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+function activeKey(sessionId) {
+  return ACTIVE_PREFIX + sessionId;
 }
-function targetKey(sessionId, generation) {
-  return TARGET_PREFIX + sessionId + ":" + generation;
+function legacyGenerationKey(sessionId) {
+  return LEGACY_GENERATION_PREFIX + sessionId;
+}
+function legacyTargetKey(sessionId, generation) {
+  return LEGACY_TARGET_PREFIX + sessionId + ":" + generation;
 }
 function subscribeLaunch(listener) {
   launchListeners.add(listener);
@@ -9874,19 +10337,25 @@ function subscribeLaunch(listener) {
     launchListeners.delete(listener);
   };
 }
-function getLaunchRequest() {
-  return launchRequest;
+function getPendingLaunches() {
+  return pendingLaunches;
 }
 function consumeLaunch(id) {
-  if (launchRequest === null || launchRequest.id !== id) return;
-  launchRequest = null;
-  for (const listener of launchListeners) listener();
+  const before = pendingLaunches.length;
+  pendingLaunches = pendingLaunches.filter((launch) => launch.id !== id);
+  if (pendingLaunches.length !== before) {
+    for (const listener of launchListeners) listener();
+  }
 }
 function requestLaunch(ctx, path) {
   if (typeof path !== "string" || path.length === 0) return;
-  launchRequest = { id: ++launchSequence, path };
+  pendingLaunches = [...pendingLaunches, { id: ++launchSequence, path }];
   for (const listener of launchListeners) listener();
-  ctx.layout.selectPanel(PANEL_ID);
+  try {
+    ctx.layout.selectPanel(PANEL_ID);
+  } catch (error) {
+    console.error("system-terminal: could not select the terminal panel", error);
+  }
 }
 function resolveSession(ctx) {
   let list;
@@ -9908,6 +10377,89 @@ function resolveSession(ctx) {
 function terminalFontFamily(list) {
   return list === "" || list === void 0 ? TERMINAL_FONT_STACK : list + ", " + TERMINAL_FONT_STACK;
 }
+function titleFromFolder(folder) {
+  if (typeof folder !== "string" || folder.length === 0) return "Terminal";
+  const trimmed = folder.replace(/[\\/]+$/, "");
+  if (trimmed === "") return folder.startsWith("/") ? "/" : folder;
+  const parts = trimmed.split(/[\\/]/);
+  const last = parts[parts.length - 1];
+  return last === void 0 || last.length === 0 ? "Terminal" : last;
+}
+function newEntryId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return "st-" + crypto.randomUUID();
+  }
+  return "st-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+}
+function makeEntry(entries, folder) {
+  const cleanFolder = typeof folder === "string" ? folder : "";
+  const base = titleFromFolder(cleanFolder);
+  const used = new Set(entries.map((entry) => entry.title));
+  let title = base;
+  let number = 2;
+  while (used.has(title)) {
+    title = base + " (" + number + ")";
+    number += 1;
+  }
+  return { id: newEntryId(), folder: cleanFolder, title, applied: cleanFolder.length === 0 };
+}
+function normalizeEntry(value) {
+  if (value === null || typeof value !== "object") return null;
+  const id = value.id;
+  if (typeof id !== "string" || id.length === 0) return null;
+  const folder = typeof value.folder === "string" ? value.folder : "";
+  const title = typeof value.title === "string" && value.title.length > 0 ? value.title : titleFromFolder(folder);
+  return { id, folder, title, applied: value.applied !== false };
+}
+function readEntries(sessionId) {
+  const raw = storageGet(terminalsKey(sessionId));
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const entries = [];
+    for (const value of parsed) {
+      const entry = normalizeEntry(value);
+      if (entry !== null) entries.push(entry);
+    }
+    return entries;
+  } catch {
+    return [];
+  }
+}
+function writeEntries(sessionId, entries) {
+  storageSet(terminalsKey(sessionId), JSON.stringify(entries));
+}
+function writeActive(sessionId, activeId) {
+  storageSet(activeKey(sessionId), activeId ?? "");
+}
+function migrateLegacy(ctx, sessionId) {
+  const rawGeneration = storageGet(legacyGenerationKey(sessionId));
+  const generation = rawGeneration === null ? 0 : Number.parseInt(rawGeneration, 10);
+  if (!Number.isFinite(generation) || generation < 0) return [];
+  const contentId = "system-terminal:" + generation;
+  let bound;
+  try {
+    bound = ctx.webTerminals.boundTerminal(sessionId, contentId);
+  } catch {
+    return [];
+  }
+  if (bound === void 0) return [];
+  const target = storageGet(legacyTargetKey(sessionId, generation));
+  const cwd = ctx.sessions.list.getSnapshot().byId?.[sessionId]?.cwd;
+  const folder = typeof target === "string" && target.length > 0 ? target : typeof cwd === "string" ? cwd : "";
+  return [{ id: contentId, folder, title: titleFromFolder(folder), applied: true }];
+}
+function loadWorkspace(ctx, sessionId) {
+  let entries = readEntries(sessionId);
+  if (entries === null) {
+    entries = migrateLegacy(ctx, sessionId);
+    writeEntries(sessionId, entries);
+  }
+  const savedActive = storageGet(activeKey(sessionId));
+  const activeId = entries.some((entry) => entry.id === savedActive) ? savedActive : entries[0]?.id;
+  return { entries, activeId };
+}
 function TerminalGlyph({ size = 16 }) {
   return /* @__PURE__ */ React.createElement(
     "svg",
@@ -9924,6 +10476,72 @@ function TerminalGlyph({ size = 16 }) {
     },
     /* @__PURE__ */ React.createElement("rect", { x: "2.5", y: "4", width: "19", height: "16", rx: "2.5" }),
     /* @__PURE__ */ React.createElement("path", { d: "m7 9 3 3-3 3M12.5 15H17" })
+  );
+}
+function CloseGlyph({ size = 14 }) {
+  return /* @__PURE__ */ React.createElement(
+    "svg",
+    {
+      width: size,
+      height: size,
+      viewBox: "0 0 16 16",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "1.6",
+      strokeLinecap: "round",
+      "aria-hidden": "true"
+    },
+    /* @__PURE__ */ React.createElement("path", { d: "m4 4 8 8M12 4l-8 8" })
+  );
+}
+function PlusGlyph({ size = 16 }) {
+  return /* @__PURE__ */ React.createElement(
+    "svg",
+    {
+      width: size,
+      height: size,
+      viewBox: "0 0 16 16",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "1.6",
+      strokeLinecap: "round",
+      "aria-hidden": "true"
+    },
+    /* @__PURE__ */ React.createElement("path", { d: "M8 3v10M3 8h10" })
+  );
+}
+function TrashGlyph({ size = 16 }) {
+  return /* @__PURE__ */ React.createElement(
+    "svg",
+    {
+      width: size,
+      height: size,
+      viewBox: "0 0 16 16",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "1.4",
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true"
+    },
+    /* @__PURE__ */ React.createElement("path", { d: "M2.8 4.4h10.4M6.2 4.4V3.1c0-.4.3-.7.7-.7h2.2c.4 0 .7.3.7.7v1.3M4 4.4l.6 8.2c0 .4.4.8.9.8h5c.5 0 .9-.4.9-.8l.6-8.2M6.5 6.6v4.3M9.5 6.6v4.3" })
+  );
+}
+function FolderGlyph({ size = 16 }) {
+  return /* @__PURE__ */ React.createElement(
+    "svg",
+    {
+      width: size,
+      height: size,
+      viewBox: "0 0 16 16",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "1.4",
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true"
+    },
+    /* @__PURE__ */ React.createElement("path", { d: "M1.8 4.2c0-.5.4-.9.9-.9h3.1l1.3 1.4h5.2c.5 0 .9.4.9.9v5.9c0 .5-.4.9-.9.9H2.7c-.5 0-.9-.4-.9-.9V4.2Z" })
   );
 }
 function TerminalPanelIcon({ size }) {
@@ -9947,17 +10565,7 @@ function useThemeSnapshot(ctx) {
   const getSnapshot = useMemo(() => () => ctx.theme.getTheme(), [ctx]);
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
-function fitScreen(xterm, fit, state, model) {
-  const dimensions = fit?.proposeDimensions();
-  const environment = state.environment;
-  if (dimensions === void 0 || environment === void 0) return;
-  const cols = Math.min(dimensions.cols, environment.maxCols);
-  const rows = Math.min(dimensions.rows, environment.maxRows);
-  if (cols < 2 || rows < 1) return;
-  xterm.resize(cols, rows);
-  model.resize(cols, rows);
-}
-function TerminalScreen({ state, model, label, theme }) {
+function TerminalScreen({ state, model, label, theme, active }) {
   const element = useRef(null);
   const terminal = useRef(void 0);
   const fit = useRef(void 0);
@@ -9965,8 +10573,8 @@ function TerminalScreen({ state, model, label, theme }) {
   const lastRevision = useRef(0);
   const fontFamily = terminalFontFamily(theme?.fontFamilies?.terminal ?? "");
   const fontSize = theme?.fontSizes?.terminal ?? 13;
-  const current = useRef({ state, fontFamily, fontSize });
-  current.current = { state, fontFamily, fontSize };
+  const current = useRef({ state, active, fontFamily, fontSize });
+  current.current = { state, active, fontFamily, fontSize };
   useLayoutEffect(() => {
     const node = element.current;
     if (node === null) return void 0;
@@ -10017,9 +10625,9 @@ function TerminalScreen({ state, model, label, theme }) {
       return true;
     });
     const measure = () => {
-      const live = current.current.state;
-      if (!live.writable || node.clientWidth === 0 || node.clientHeight === 0) return;
-      fitScreen(xterm, addon, live, model);
+      const live = current.current;
+      if (!live.active || !live.state.writable || node.clientWidth === 0 || node.clientHeight === 0) return;
+      fitScreen(xterm, addon, live.state, model);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(node);
@@ -10048,7 +10656,7 @@ function TerminalScreen({ state, model, label, theme }) {
     xterm.options.fontSize = fontSize;
     const live = current.current.state;
     const node = element.current;
-    if (live.writable && node !== null && node.clientWidth > 0 && node.clientHeight > 0) {
+    if (current.current.active && live.writable && node !== null && node.clientWidth > 0 && node.clientHeight > 0) {
       fitScreen(xterm, fit.current, live, model);
     }
   }, [fontFamily, fontSize, model]);
@@ -10070,31 +10678,41 @@ function TerminalScreen({ state, model, label, theme }) {
     if (xterm === void 0) return;
     xterm.options.disableStdin = !state.writable;
     const node = element.current;
-    if (state.writable && node !== null && node.clientWidth > 0 && node.clientHeight > 0) {
+    if (active && state.writable && node !== null && node.clientWidth > 0 && node.clientHeight > 0) {
       fitScreen(xterm, fit.current, state, model);
     } else if (state.info !== void 0 && !state.writable) {
       xterm.resize(state.info.cols, state.info.rows);
     }
-  }, [state.writable, state.info?.cols, state.info?.rows, model]);
+  }, [active, state.writable, state.info?.cols, state.info?.rows, model]);
   useEffect(() => {
     const xterm = terminal.current;
     if (xterm !== void 0) xterm.textarea?.setAttribute("aria-label", label);
   }, [label]);
   useEffect(() => {
-    if (state.writable) terminal.current?.focus();
-  }, [state.writable, state.phase]);
+    if (active && state.writable) terminal.current?.focus();
+  }, [active, state.writable, state.phase]);
   return /* @__PURE__ */ React.createElement(
     "div",
     {
       className: "stmt-screen",
       ref: element,
       onMouseDown: () => {
-        if (state.writable) terminal.current?.focus();
+        if (active && state.writable) terminal.current?.focus();
       }
     }
   );
 }
-function TerminalBody({ view, state, theme, t, onStartNew }) {
+function fitScreen(xterm, fit, state, model) {
+  const dimensions = fit?.proposeDimensions();
+  const environment = state.environment;
+  if (dimensions === void 0 || environment === void 0) return;
+  const cols = Math.min(dimensions.cols, environment.maxCols);
+  const rows = Math.min(dimensions.rows, environment.maxRows);
+  if (cols < 2 || rows < 1) return;
+  xterm.resize(cols, rows);
+  model.resize(cols, rows);
+}
+function TerminalBody({ view, state, theme, t, active, onNew, onClose }) {
   const issue = state.issue;
   const missing = issue === "missingTerminal";
   const ended = state.info?.state === "exited" || state.phase === "closed";
@@ -10109,7 +10727,7 @@ function TerminalBody({ view, state, theme, t, onStartNew }) {
   const retry = !ended && (state.phase === "failed" || state.phase === "disconnected");
   const readOnly = state.phase === "connected" && state.info?.state === "running" && !state.writable;
   if (missing) {
-    return /* @__PURE__ */ React.createElement("div", { className: "stmt-empty" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-glyph" }, /* @__PURE__ */ React.createElement(TerminalGlyph, { size: 36 })), /* @__PURE__ */ React.createElement("p", { role: "alert" }, t("missingTerminal")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button stmt-buttonPrimary", onClick: onStartNew }, t("newTerminal")));
+    return /* @__PURE__ */ React.createElement("div", { className: "stmt-empty" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-glyph" }, /* @__PURE__ */ React.createElement(TerminalGlyph, { size: 36 })), /* @__PURE__ */ React.createElement("p", { role: "alert" }, t("missingTerminal")), /* @__PURE__ */ React.createElement("div", { className: "stmt-emptyActions" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button stmt-buttonPrimary", onClick: onNew }, t("newTerminal")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button", onClick: onClose }, t("removeTerminal"))));
   }
   return /* @__PURE__ */ React.createElement("section", { className: "stmt-root" }, (status !== void 0 || retry || readOnly) && /* @__PURE__ */ React.createElement("div", { className: "stmt-status", role: "status" }, status, readOnly && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("span", null, t("readonly")), /* @__PURE__ */ React.createElement(
     "button",
@@ -10141,94 +10759,415 @@ function TerminalBody({ view, state, theme, t, onStartNew }) {
       }
     },
     t("reconnect")
-  )), ended && /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button stmt-buttonPrimary", onClick: onStartNew }, t("newTerminal"))), state.info !== void 0 && /* @__PURE__ */ React.createElement(TerminalScreen, { state, model: view, label: t("terminalLabel"), theme }), error !== void 0 && /* @__PURE__ */ React.createElement("p", { className: "stmt-error", role: "alert" }, t("failed", { message: error })));
+  )), ended && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button stmt-buttonPrimary", onClick: onNew }, t("newTerminal")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button", onClick: onClose }, t("closeTerminal")))), state.info !== void 0 && /* @__PURE__ */ React.createElement(TerminalScreen, { state, model: view, label: t("terminalLabel"), theme, active }), error !== void 0 && /* @__PURE__ */ React.createElement("p", { className: "stmt-error", role: "alert" }, t("failed", { message: error })));
+}
+function TerminalPane({ ctx, sessionId, entry, active, theme, t, onKill, onNew, onFolderApplied }) {
+  const view = useMemo(() => ctx.webTerminals.view(sessionId, entry.id, entry.id), [ctx, sessionId, entry.id]);
+  useEffect(() => {
+    if (view === void 0) return void 0;
+    return view.mount();
+  }, [view]);
+  const subscribeState = useMemo(() => (onChange) => view.state.subscribe(onChange), [view]);
+  const getState = useMemo(() => () => view.state.getSnapshot(), [view]);
+  const state = useSyncExternalStore(subscribeState, getState, getState);
+  const appliedRef = useRef(onFolderApplied);
+  appliedRef.current = onFolderApplied;
+  const holdRetries = useRef(0);
+  useEffect(() => {
+    if (state.phase === "connected") {
+      holdRetries.current = 0;
+      return void 0;
+    }
+    if (state.phase !== "failed" || state.info === void 0 || state.info.state !== "running") return void 0;
+    const message = state.error ?? "";
+    if (!/window hold released/i.test(message)) return void 0;
+    if (holdRetries.current >= 8) return void 0;
+    holdRetries.current += 1;
+    const delay = 120 * Math.min(4, holdRetries.current);
+    const timer = window.setTimeout(() => {
+      view.connect();
+    }, delay);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [state.phase, state.error, state.info?.state, view]);
+  useEffect(() => {
+    if (entry.applied !== false || entry.folder === "") return void 0;
+    if (state.phase !== "connected" || state.writable !== true) return void 0;
+    const timer = window.setTimeout(() => {
+      view.write("cd -- " + shellQuote(entry.folder) + "\r", false);
+      appliedRef.current(entry.id);
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [entry.applied, entry.folder, entry.id, state.phase, state.writable, view]);
+  return /* @__PURE__ */ React.createElement("div", { className: "stmt-pane", style: { display: active ? void 0 : "none" } }, /* @__PURE__ */ React.createElement(
+    TerminalBody,
+    {
+      view,
+      state,
+      theme,
+      t,
+      active,
+      onNew,
+      onClose: () => {
+        onKill(entry.id);
+      }
+    }
+  ));
+}
+function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
+  const [request, setRequest] = useState({ path: initialPath || "", nonce: 0 });
+  const [draft, setDraft] = useState(initialPath || "");
+  const [listing, setListing] = useState(void 0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(void 0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(void 0);
+    setListing(void 0);
+    const path = request.path === "" ? void 0 : request.path;
+    Promise.resolve().then(() => ctx.uiWorkspace.listDirectory(path, controller.signal)).then((result) => {
+      if (controller.signal.aborted) return;
+      setListing(result);
+      setDraft(result.path);
+      setLoading(false);
+    }).catch((reason) => {
+      if (controller.signal.aborted) return;
+      setError(reason instanceof Error ? reason.message : String(reason));
+      setLoading(false);
+    });
+    return () => {
+      controller.abort();
+    };
+  }, [ctx, request]);
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onCancel]);
+  function navigate(path) {
+    setDraft(path);
+    setRequest((previous) => ({ path, nonce: previous.nonce + 1 }));
+  }
+  function submit(event) {
+    event.preventDefault();
+    navigate(draft.trim());
+  }
+  return /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      className: "stmt-modalBackdrop",
+      role: "presentation",
+      onMouseDown: (event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }
+    },
+    /* @__PURE__ */ React.createElement("div", { className: "stmt-modal", role: "dialog", "aria-modal": "true", "aria-label": t("folderPickerTitle") }, /* @__PURE__ */ React.createElement("header", { className: "stmt-modalHeader" }, /* @__PURE__ */ React.createElement("h2", { className: "stmt-modalTitle" }, t("folderPickerTitle")), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "stmt-iconButton",
+        "aria-label": t("close"),
+        title: t("close"),
+        onClick: onCancel
+      },
+      /* @__PURE__ */ React.createElement(CloseGlyph, null)
+    )), /* @__PURE__ */ React.createElement("form", { className: "stmt-pathForm", onSubmit: submit }, /* @__PURE__ */ React.createElement("label", { className: "stmt-srOnly", htmlFor: "stmt-folder-path" }, t("folderPath")), /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        id: "stmt-folder-path",
+        className: "stmt-pathInput",
+        value: draft,
+        onChange: (event) => {
+          setDraft(event.target.value);
+        },
+        "aria-label": t("folderPath"),
+        placeholder: "/path/to/folder",
+        spellCheck: false,
+        autoFocus: true
+      }
+    ), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "stmt-button" }, t("go")), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "stmt-button",
+        onClick: () => {
+          navigate("");
+        }
+      },
+      t("home")
+    )), listing !== void 0 && /* @__PURE__ */ React.createElement("nav", { className: "stmt-crumbs", "aria-label": t("folderPath") }, listing.crumbs.map((crumb, index) => /* @__PURE__ */ React.createElement("span", { key: crumb.path, className: "stmt-crumbWrap" }, index > 0 ? /* @__PURE__ */ React.createElement("span", { className: "stmt-crumbSep", "aria-hidden": "true" }, "\u203A") : null, /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "stmt-crumb",
+        onClick: () => {
+          navigate(crumb.path);
+        }
+      },
+      crumb.name
+    )))), /* @__PURE__ */ React.createElement("div", { className: "stmt-dirList", role: "region", "aria-label": t("folderPickerTitle") }, loading ? /* @__PURE__ */ React.createElement("p", { className: "stmt-dirStatus" }, t("loadingFolders")) : null, !loading && error !== void 0 ? /* @__PURE__ */ React.createElement("p", { className: "stmt-dirStatus stmt-dirError", role: "alert" }, t("folderLoadError", { message: error })) : null, !loading && error === void 0 && listing !== void 0 && listing.entries.length === 0 ? /* @__PURE__ */ React.createElement("p", { className: "stmt-dirStatus" }, t("foldersEmpty")) : null, !loading && error === void 0 && listing !== void 0 ? listing.entries.map((entry) => /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        key: entry.path,
+        type: "button",
+        className: "stmt-dirRow",
+        onClick: () => {
+          navigate(entry.path);
+        },
+        title: entry.path
+      },
+      /* @__PURE__ */ React.createElement("span", { className: "stmt-dirIcon", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement(FolderGlyph, { size: 15 })),
+      /* @__PURE__ */ React.createElement("span", { className: "stmt-dirName" }, entry.name)
+    )) : null), /* @__PURE__ */ React.createElement("footer", { className: "stmt-modalFooter" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-modalPath", title: listing?.path ?? "" }, listing?.path ?? ""), /* @__PURE__ */ React.createElement("div", { className: "stmt-modalActions" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button", onClick: onCancel }, t("cancel")), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "stmt-button stmt-buttonPrimary",
+        disabled: listing === void 0 || loading || error !== void 0,
+        onClick: () => {
+          if (listing !== void 0) onPick(listing.path);
+        }
+      },
+      t("openThisFolder")
+    ))))
+  );
+}
+function ConfirmKillAll({ count, t, onCancel, onConfirm }) {
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onCancel]);
+  return /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      className: "stmt-modalBackdrop",
+      role: "presentation",
+      onMouseDown: (event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }
+    },
+    /* @__PURE__ */ React.createElement("div", { className: "stmt-modal stmt-modalNarrow", role: "alertdialog", "aria-modal": "true", "aria-label": t("killAllTitle") }, /* @__PURE__ */ React.createElement("header", { className: "stmt-modalHeader" }, /* @__PURE__ */ React.createElement("h2", { className: "stmt-modalTitle" }, t("killAllTitle")), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "stmt-iconButton",
+        "aria-label": t("close"),
+        title: t("close"),
+        onClick: onCancel
+      },
+      /* @__PURE__ */ React.createElement(CloseGlyph, null)
+    )), /* @__PURE__ */ React.createElement("div", { className: "stmt-modalBody" }, /* @__PURE__ */ React.createElement("p", null, t("killAllBody", { count: String(count) }))), /* @__PURE__ */ React.createElement("footer", { className: "stmt-modalFooter" }, /* @__PURE__ */ React.createElement("div", { className: "stmt-modalActions stmt-modalActionsEnd" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button", onClick: onCancel }, t("cancel")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button stmt-buttonDanger", onClick: onConfirm }, t("killAllConfirm")))))
+  );
+}
+function TerminalWorkspace({ ctx, sessionId, theme, t }) {
+  const launches = useSyncExternalStore(subscribeLaunch, getPendingLaunches, getPendingLaunches);
+  const [workspace, setWorkspace] = useState(() => loadWorkspace(ctx, sessionId));
+  const [picker, setPicker] = useState(null);
+  const [confirmKillAll, setConfirmKillAll] = useState(false);
+  const handledLaunches = useRef(/* @__PURE__ */ new Set());
+  const { entries } = workspace;
+  useEffect(() => {
+    writeEntries(sessionId, workspace.entries);
+    writeActive(sessionId, workspace.activeId);
+  }, [workspace, sessionId]);
+  useEffect(() => {
+    const fresh = launches.filter((launch) => !handledLaunches.current.has(launch.id));
+    if (fresh.length === 0) return;
+    for (const launch of fresh) {
+      handledLaunches.current.add(launch.id);
+      consumeLaunch(launch.id);
+    }
+    setWorkspace((previous) => {
+      const nextEntries = [...previous.entries];
+      let last;
+      for (const launch of fresh) {
+        last = makeEntry(nextEntries, launch.path);
+        nextEntries.push(last);
+      }
+      if (last === void 0) return previous;
+      return { entries: nextEntries, activeId: last.id };
+    });
+  }, [launches]);
+  const activeEntry = entries.find((entry) => entry.id === workspace.activeId) ?? entries[0];
+  const session = ctx.sessions.list.getSnapshot().byId?.[sessionId];
+  const sessionTitle = session?.displayTitle ?? "";
+  function addTerminal(folder) {
+    setPicker(null);
+    setWorkspace((previous) => {
+      const entry = makeEntry(previous.entries, folder);
+      return { entries: [...previous.entries, entry], activeId: entry.id };
+    });
+  }
+  function openPicker() {
+    const current = entries.find((entry) => entry.id === workspace.activeId) ?? entries[0];
+    const initialPath = current?.folder || session?.cwd || "";
+    setPicker({ initialPath });
+  }
+  function selectTerminal(id) {
+    setWorkspace((previous) => ({ ...previous, activeId: id }));
+  }
+  function killTerminal(id) {
+    ctx.webTerminals.close(sessionId, id, id);
+    setWorkspace((previous) => {
+      const index = previous.entries.findIndex((entry) => entry.id === id);
+      if (index < 0) return previous;
+      const nextEntries = previous.entries.filter((entry) => entry.id !== id);
+      let activeId = previous.activeId;
+      if (activeId === id) activeId = nextEntries[Math.min(index, nextEntries.length - 1)]?.id;
+      return { entries: nextEntries, activeId };
+    });
+  }
+  function killAllTerminals() {
+    for (const entry of entries) ctx.webTerminals.close(sessionId, entry.id, entry.id);
+    setWorkspace({ entries: [], activeId: void 0 });
+    setConfirmKillAll(false);
+  }
+  function markFolderApplied(id) {
+    setWorkspace((previous) => {
+      const index = previous.entries.findIndex((entry) => entry.id === id);
+      if (index < 0 || previous.entries[index].applied !== false) return previous;
+      const nextEntries = previous.entries.slice();
+      nextEntries[index] = { ...nextEntries[index], applied: true };
+      return { ...previous, entries: nextEntries };
+    });
+  }
+  return /* @__PURE__ */ React.createElement("section", { className: "stmt-page", "data-system-terminal": true }, /* @__PURE__ */ React.createElement("style", null, xterm_default, CSS), /* @__PURE__ */ React.createElement("header", { className: "stmt-header" }, /* @__PURE__ */ React.createElement("div", { className: "stmt-heading" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-glyph" }, /* @__PURE__ */ React.createElement(TerminalGlyph, { size: 18 })), /* @__PURE__ */ React.createElement("span", { className: "stmt-title" }, t("title")), sessionTitle.length > 0 && /* @__PURE__ */ React.createElement("span", { className: "stmt-session", title: sessionTitle }, t("forSession", { name: sessionTitle })))), /* @__PURE__ */ React.createElement("div", { className: "stmt-workspace" }, /* @__PURE__ */ React.createElement("div", { className: "stmt-main" }, entries.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "stmt-empty" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-glyph" }, /* @__PURE__ */ React.createElement(TerminalGlyph, { size: 36 })), /* @__PURE__ */ React.createElement("p", { className: "stmt-emptyTitle" }, t("emptyTerminalsTitle")), /* @__PURE__ */ React.createElement("p", null, t("emptyTerminalsBody")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button stmt-buttonPrimary", onClick: openPicker }, t("newTerminal"))) : entries.map((entry) => /* @__PURE__ */ React.createElement(
+    TerminalPane,
+    {
+      key: entry.id,
+      ctx,
+      sessionId,
+      entry,
+      active: entry.id === activeEntry?.id,
+      theme,
+      t,
+      onKill: killTerminal,
+      onNew: openPicker,
+      onFolderApplied: markFolderApplied
+    }
+  ))), entries.length > 0 && /* @__PURE__ */ React.createElement("aside", { className: "stmt-sidebar", "aria-label": t("terminals") }, /* @__PURE__ */ React.createElement("div", { className: "stmt-sidebarHeader" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-sidebarTitle" }, t("terminals")), /* @__PURE__ */ React.createElement("span", { className: "stmt-sidebarCount" }, entries.length), /* @__PURE__ */ React.createElement("span", { className: "stmt-sidebarActions" }, /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      className: "stmt-iconButton",
+      "aria-label": t("newTerminal"),
+      title: t("newTerminal"),
+      onClick: openPicker
+    },
+    /* @__PURE__ */ React.createElement(PlusGlyph, null)
+  ), /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      className: "stmt-iconButton",
+      "aria-label": t("killAllTerminals"),
+      title: t("killAllTerminals"),
+      onClick: () => {
+        setConfirmKillAll(true);
+      }
+    },
+    /* @__PURE__ */ React.createElement(TrashGlyph, null)
+  ))), /* @__PURE__ */ React.createElement("ul", { className: "stmt-terminalList" }, entries.map((entry) => /* @__PURE__ */ React.createElement(
+    "li",
+    {
+      key: entry.id,
+      className: "stmt-terminalItem" + (entry.id === activeEntry?.id ? " stmt-terminalItemActive" : "")
+    },
+    /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "stmt-terminalSelect",
+        "aria-current": entry.id === activeEntry?.id ? "true" : void 0,
+        title: entry.folder || entry.title,
+        onClick: () => {
+          selectTerminal(entry.id);
+        }
+      },
+      /* @__PURE__ */ React.createElement("span", { className: "stmt-terminalIcon", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement(TerminalGlyph, { size: 15 })),
+      /* @__PURE__ */ React.createElement("span", { className: "stmt-terminalText" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-terminalName" }, entry.title), entry.folder.length > 0 ? /* @__PURE__ */ React.createElement("span", { className: "stmt-terminalPath", title: entry.folder }, entry.folder) : null)
+    ),
+    /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "stmt-terminalKill",
+        "aria-label": t("killTerminalNamed", { name: entry.title }),
+        title: t("killTerminal"),
+        onClick: () => {
+          killTerminal(entry.id);
+        }
+      },
+      /* @__PURE__ */ React.createElement(CloseGlyph, null)
+    )
+  ))))), picker !== null && (0, import_react_dom.createPortal)(
+    /* @__PURE__ */ React.createElement(
+      FolderPicker,
+      {
+        ctx,
+        initialPath: picker.initialPath,
+        t,
+        onCancel: () => {
+          setPicker(null);
+        },
+        onPick: addTerminal
+      }
+    ),
+    document.body
+  ), confirmKillAll && (0, import_react_dom.createPortal)(
+    /* @__PURE__ */ React.createElement(
+      ConfirmKillAll,
+      {
+        count: entries.length,
+        t,
+        onCancel: () => {
+          setConfirmKillAll(false);
+        },
+        onConfirm: killAllTerminals
+      }
+    ),
+    document.body
+  ));
 }
 function makePage(ctx) {
   return function SystemTerminalPage({ t: injectedT }) {
     const t = injectedT ?? ctx.locale.bind(NS);
     const sessionId = useResolvedSession(ctx);
     const theme = useThemeSnapshot(ctx);
-    const launch = useSyncExternalStore(subscribeLaunch, getLaunchRequest, getLaunchRequest);
-    const [overrides, setOverrides] = useState({});
-    const [closed, setClosed] = useState(false);
-    const previousSession = useRef(sessionId);
-    useEffect(() => {
-      if (previousSession.current !== sessionId) {
-        previousSession.current = sessionId;
-        setClosed(false);
-      }
-    }, [sessionId]);
-    const generation = sessionId === void 0 ? 0 : overrides[sessionId] ?? readGeneration(sessionId);
-    const key = PANEL_ID + ":" + generation;
-    const contentId = panelContentId(generation);
-    const view = useMemo(() => {
-      if (sessionId === void 0 || closed) return void 0;
-      return ctx.webTerminals.view(sessionId, key, contentId);
-    }, [sessionId, key, contentId, closed]);
-    useEffect(() => {
-      if (view === void 0) return void 0;
-      return view.mount();
-    }, [view]);
-    const subscribeState = useMemo(
-      () => view === void 0 ? NO_SUBSCRIBE : (onChange) => view.state.subscribe(onChange),
-      [view]
-    );
-    const getState = useMemo(() => view === void 0 ? () => EMPTY_STATE : () => view.state.getSnapshot(), [view]);
-    const state = useSyncExternalStore(subscribeState, getState, getState);
-    function bumpGeneration(targetPath2) {
-      if (sessionId === void 0) return;
-      if (view !== void 0) {
-        const snapshot = view.state.getSnapshot();
-        if (snapshot.issue !== "missingTerminal") {
-          ctx.webTerminals.close(sessionId, key, contentId);
-        }
-      }
-      const next = (overrides[sessionId] ?? readGeneration(sessionId)) + 1;
-      storageRemove(targetKey(sessionId, generation));
-      storageSet(generationKey(sessionId), String(next));
-      if (typeof targetPath2 === "string" && targetPath2.length > 0) {
-        storageSet(targetKey(sessionId, next), targetPath2);
-      }
-      setOverrides((previous) => ({ ...previous, [sessionId]: next }));
-      setClosed(false);
+    if (sessionId === void 0) {
+      return /* @__PURE__ */ React.createElement("section", { className: "stmt-page", "data-system-terminal": true }, /* @__PURE__ */ React.createElement("style", null, xterm_default, CSS), /* @__PURE__ */ React.createElement("header", { className: "stmt-header" }, /* @__PURE__ */ React.createElement("div", { className: "stmt-heading" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-glyph" }, /* @__PURE__ */ React.createElement(TerminalGlyph, { size: 18 })), /* @__PURE__ */ React.createElement("span", { className: "stmt-title" }, t("title")))), /* @__PURE__ */ React.createElement("div", { className: "stmt-empty" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-glyph" }, /* @__PURE__ */ React.createElement(TerminalGlyph, { size: 36 })), /* @__PURE__ */ React.createElement("p", null, t("noSession"))));
     }
-    function startNew() {
-      bumpGeneration(void 0);
-    }
-    useEffect(() => {
-      if (launch === null || sessionId === void 0) return;
-      consumeLaunch(launch.id);
-      bumpGeneration(launch.path);
-    }, [launch, sessionId]);
-    const targetPath = sessionId !== void 0 && !closed ? storageGet(targetKey(sessionId, generation)) : null;
-    useEffect(() => {
-      if (targetPath === null || targetPath === "" || view === void 0) return void 0;
-      if (state.phase !== "connected" || state.writable !== true) return void 0;
-      const timer = window.setTimeout(() => {
-        view.write("cd -- " + shellQuote(targetPath) + "\r", false);
-        storageRemove(targetKey(sessionId, generation));
-      }, 250);
-      return () => {
-        window.clearTimeout(timer);
-      };
-    }, [targetPath, view, state.phase, state.writable, sessionId, generation]);
-    function closeCurrent() {
-      if (sessionId === void 0 || view === void 0) return;
-      storageRemove(targetKey(sessionId, generation));
-      ctx.webTerminals.close(sessionId, key, contentId);
-      setClosed(true);
-    }
-    const session = sessionId === void 0 ? void 0 : ctx.sessions.list.getSnapshot().byId?.[sessionId];
-    const sessionTitle = session?.displayTitle ?? "";
-    const busy = state.info !== void 0 && state.info.state === "running" && state.phase !== "closed" || state.phase === "loading" || state.phase === "creating" || state.phase === "connecting" || state.phase === "connected" || state.phase === "disconnected";
-    const showNewInHeader = closed || state.issue === "missingTerminal" || state.info?.state === "exited" || state.phase === "closed" || state.phase === "failed";
-    return /* @__PURE__ */ React.createElement("section", { className: "stmt-page", "data-system-terminal": true }, /* @__PURE__ */ React.createElement("style", null, xterm_default, CSS), /* @__PURE__ */ React.createElement("header", { className: "stmt-header" }, /* @__PURE__ */ React.createElement("div", { className: "stmt-heading" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-glyph" }, /* @__PURE__ */ React.createElement(TerminalGlyph, { size: 18 })), /* @__PURE__ */ React.createElement("span", { className: "stmt-title" }, t("title")), sessionTitle.length > 0 && /* @__PURE__ */ React.createElement("span", { className: "stmt-session", title: sessionTitle }, t("forSession", { name: sessionTitle }))), /* @__PURE__ */ React.createElement("div", { className: "stmt-actions" }, sessionId !== void 0 && (showNewInHeader ? /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button", onClick: startNew }, t("newTerminal")) : busy ? /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button", onClick: closeCurrent }, t("closeTerminal")) : /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button", onClick: startNew }, t("newTerminal"))))), sessionId === void 0 ? /* @__PURE__ */ React.createElement("div", { className: "stmt-empty" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-glyph" }, /* @__PURE__ */ React.createElement(TerminalGlyph, { size: 36 })), /* @__PURE__ */ React.createElement("p", null, t("noSession"))) : closed ? /* @__PURE__ */ React.createElement("div", { className: "stmt-empty" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-glyph" }, /* @__PURE__ */ React.createElement(TerminalGlyph, { size: 36 })), /* @__PURE__ */ React.createElement("p", null, t("closed")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button stmt-buttonPrimary", onClick: startNew }, t("newTerminal"))) : view === void 0 ? null : /* @__PURE__ */ React.createElement(TerminalBody, { view, state, theme, t, onStartNew: startNew }));
+    return /* @__PURE__ */ React.createElement(TerminalWorkspace, { key: sessionId, ctx, sessionId, theme, t });
   };
 }
-function panelContentId(generation) {
-  return PANEL_ID + ":" + generation;
-}
-var inject = ["slots", "locale", "webTerminals", "sidebarRight", "theme", "sessions", "layout", "contextMenus"];
+var inject = [
+  "slots",
+  "locale",
+  "webTerminals",
+  "sidebarRight",
+  "theme",
+  "sessions",
+  "layout",
+  "contextMenus",
+  "uiWorkspace"
+];
 function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { en: en2 }), "system-terminal: dictionaries");
   const t = ctx.locale.bind(NS);
@@ -10293,7 +11232,7 @@ function apply(ctx) {
     return () => {
       window.removeEventListener(LAUNCH_EVENT, onOpen);
     };
-  }, "system-terminal: legacy open-at event");
+  }, "system-terminal: open-at event");
   ctx.slots.inject(
     "main",
     () => ctx.slots.register(

@@ -3,20 +3,24 @@
 [![npm](https://img.shields.io/npm/v/dsh-system-terminal?color=4D6BFE)](https://www.npmjs.com/package/dsh-system-terminal)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 
-A real Linux terminal for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH), in the left sidebar directly below **Files**.
+A real Linux terminal page for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH), in the left sidebar directly below **Files**. It manages several terminals in one page with a Terminals list and folder chooser.
 
 This is a community project and is not affiliated with DeepSeek.
 
 ## Features
 
-- **Real PTY shell** — a genuine Linux terminal running `bash` on the DSH host, not a simulated command box. `vim`, `htop`, colours, signals and interactive programs work normally.
-- **Persistent** — reloading the page or switching to Files and back reattaches to the same shell process and recovers the screen. Processes survive browser reloads, not a Harness restart; use `tmux` for that.
-- **Workspace-aware launch** — every workspace's **⋯** menu gets an **Open terminal** item that starts a fresh shell in that workspace's folder.
-- **Files integration** — when [DSH System Files](../dsh-system-files/README.md) is installed, folder and file rows get a terminal button. A folder opens a shell in itself; a file opens a shell in its containing folder. Spaces and quotes in paths are handled.
-- **Follows DSH** — light/dark theme, terminal font family and size, viewport resize via xterm.js and the fit addon.
-- **Copy and paste** — `Ctrl+Shift+C` copies the selection and `Ctrl+Shift+V` pastes into the shell (`Ctrl+C`/`Ctrl+V` remain shell shortcuts).
-- **Recovery** — Reconnect for a dropped connection, New terminal after a shell exits, and a clear “no longer exists” state with New terminal after a Harness restart.
-- **Quota-safe** — replacing a terminal closes the previous shell first, so repeated exit/New terminal cycles do not fill the per-Session terminal quota.
+- **VS Code-style terminal manager** — a right-hand **Terminals** list shows every terminal open in the page. Click a row to switch; each terminal keeps its own shell, working directory and running commands while hidden.
+- **New terminal with a folder chooser** — **+** in the Terminals list (or **New terminal** in the empty state) opens a folder picker. Use **Home**, type a path and press **Go**, walk folders by clicking rows, then **Open in this folder**.
+- **Many folders at once** — terminals opened from a workspace **⋯ → Open terminal** menu or from a **Files** row terminal icon are added to the same list as fresh shells in that folder, without closing the others.
+- **Kill one or kill all** — each row has an **×** kill button; the header has a trash button for **Kill all terminals** with a confirmation showing the count. Terminals in DSH's right sidebar are not affected.
+- **Real PTY shell** — a genuine Linux terminal running `bash` on the DSH host. `whoami`, `pwd`, `tty`, `vim`, `htop`, colours, signals and interactive prompts behave normally.
+- **Runs on the Harness host** with the Harness process user's permissions (including whatever `sudo`, Docker or other tools that account has).
+- **Per-chat lists** — terminals belong to a chat Session. Switching chats shows that chat's list; the header shows `for <session>`.
+- **Persistent while the Host runs** — the list and active selection survive a browser reload, and each terminal reattaches to its shell process and screen, including output produced while it was hidden. Processes survive browser reloads, not a Harness restart; use `tmux` for that.
+- **Follows DSH** — light/dark theme, terminal font family and size, and viewport resizing via xterm.js and the fit addon.
+- **Copy and paste** — `Ctrl+Shift+C` copies the selection; `Ctrl+Shift+V` pastes into the shell (`Ctrl+C`/`Ctrl+V` remain shell shortcuts).
+- **Recovery** — reconnect for a dropped attachment; a missing or exited terminal can be closed or replaced; clear states for limits and errors.
+- **Upgrade path** — an old single-terminal saved binding is adopted as the first row of the new list, still attached to the same live shell.
 
 ## Install
 
@@ -37,37 +41,48 @@ dsh plugin --profile web add link:packages/dsh-system-terminal
 ## Usage
 
 1. Open **Terminal** in the left sidebar (under **Files**).
-2. A bash shell starts in the current chat Session's working directory. The header shows which Session owns it (for example `for my project`).
-3. Use **Close terminal** to end the shell and release its quota; **New terminal** appears when the shell has exited or is missing.
-4. The workspace **⋯** menu's **Open terminal** item starts a fresh shell in that workspace folder.
-5. With DSH System Files installed, use the terminal icon on a folder row (shell opens in that folder) or a file row (shell opens in its containing folder).
+2. With no terminals open, click **New terminal**, choose a folder, then **Open in this folder**.
+3. With terminals open, use **+** in the **Terminals** header to add another; click a row to switch; click **×** on a row to kill it.
+4. Use **Kill all terminals** (trash icon in the header) to stop every terminal in this page after confirmation.
+5. From a workspace row use **⋯ → Open terminal**, or in **Files** use the terminal icon on a folder/file row to add a terminal in that folder (a file opens its containing folder).
+6. To keep work running across a Harness restart, run it inside `tmux` and reattach with `tmux attach` after the restart.
 
-### How the starting folder works
+## How it works
 
-A terminal belongs to a chat Session. Opening Terminal by itself uses the most recently viewed chat Session (remembered in browser storage); the terminal starts in that Session's working directory. Launching from a workspace or a Files row opens a fresh shell in the requested folder by sending one `cd -- '<shell-quoted path>'` after the shell is ready. That target is consumed once, so reloads and reconnects do not repeat it. Launching from a menu closes the shell currently shown on the Terminal page first; shells in DSH's right sidebar are untouched.
+The browser plugin uses the built-in `ctx.webTerminals` client service (from `@deepseek-ai/dsh-api-terminal-controller`) to create, attach to, write to, resize and close user terminals. Each entry in the page's list is an independent terminal occurrence with its own saved identity; the Host terminal controller owns the real PTY through `node-pty`. The plugin's Host half (`index.js`) is intentionally empty: no new Host routes or services are added.
 
-### Limits
+Terminal entries are stored as `{ id, title, folder, applied }` under `system-terminal:terminals:<sessionId>` in browser local storage, with the active id under `system-terminal:active:<sessionId>`. A new entry applies its folder once, when its shell becomes writable, using `cd -- '<shell-quoted path>'`; the applied flag prevents the command from repeating on reload or reconnect. The folder chooser lists directories through `ctx.uiWorkspace.listDirectory` — the same in-app directory service used by the workspace flow — so no new Host endpoint is needed.
 
-- One terminal per Terminal page. Use `tmux` or DSH's built-in right-sidebar terminals for parallel shells. DSH allows up to 8 retained terminals per Session by default.
-- The page is a text terminal; browser shortcuts such as `Ctrl+W`/`Ctrl+T` belong to the browser. Touch keyboards work but are less comfortable.
-- The host terminal controller keeps bounded scrollback (1,000 rows by default); xterm also bounds its own scrollback.
-- A folder launch requires the folder to exist and be accessible to the DSH user. If not, the shell stays open and shows the `cd` error.
-- A chat Session is required to own the terminal. With no Session, the page shows a message instead of opening a shell.
+Entry points:
+
+- Workspace **⋯** menu: **Open terminal** is registered through the built-in `contextMenus` service for the `workspace` target (order 250, between _Show in folder_ and _Delete workspace_), with an icon on `contextMenu.icon`.
+- **Files** integration: when this plugin is active it exposes a small browser bridge (`window.__dshToolkitSystemTerminal.openAt(path)`) and fires `dsh-toolkit:terminal-available` / `dsh-toolkit:terminal-unavailable`. The Files plugin shows its terminal buttons only while that bridge exists and calls it to add a terminal in the chosen folder. This plugin also listens for the legacy `system-terminal:open-at` DOM event used by older Files releases.
+- Inactive rows stay alive in the Host while their view is unmounted. If the shared terminal controller releases a window hold during another terminal's allocation or close, the active pane reattaches automatically; this is view recovery, not a new Host terminal.
+
+## Limits
+
+- Up to **8 retained terminals per chat Session** by default (the terminal controller's `maxTerminals`). This includes terminals opened from the right sidebar and this page. Close unused rows to free quota.
+- The active terminal is attached and receives output; inactive terminals keep running on the Host and their screen recovers when selected. The Host retains a bounded 1,000-row screen history.
+- **Kill all terminals** and row **×** affect only this page's list; terminals in the built-in right sidebar are separate.
+- Shell processes stop when the Harness Host stops (unless run under `tmux`). A browser reload or switching to Files and back does not stop them.
+- Each entry belongs to the chat Session shown in the header; another chat has a separate list. Launching from a workspace or Files uses the currently bound Session for ownership and `cd`s the shell into the chosen folder without changing the Session's recorded working directory.
+- This is a text terminal, not a desktop. Browser shortcuts such as `Ctrl+W` / `Ctrl+T` still belong to the browser. Touch keyboards work but are less comfortable.
+- The terminal inherits the Harness process user's permissions, not a separate sandbox.
 
 ## Security
 
-DSH System Terminal opens a **real shell as the user running DSH**. It inherits that account's privileges and tools, including `sudo` or Docker access when the account has them. Anyone who can use the authenticated Harness profile can run commands through it.
+DSH System Terminal opens a **real shell as the user running DSH**. It inherits that account's privileges and tools, including `sudo` or Docker access when configured. Anyone who can use the authenticated Harness profile can run commands through it.
 
-- The plugin adds no new network listener or external service and sends no telemetry.
-- Terminals are scoped to the owner of the current DSH session and go through DSH's authenticated Remote connection and built-in terminal controller.
-- Terminal output is never added to the model's context by this plugin.
+- The plugin adds **no new network endpoint** and sends no telemetry. Terminal calls go through DSH's authenticated, owner-only terminal Remote gateway; directory browsing uses the existing workspace directory service.
+- Terminal content is never added to the model's context by this plugin.
+- Closing or killing a terminal asks the controller to end its process; observable cleanup happens in the background while the row is removed immediately.
 - Keep Harness access protected (for example with Cloudflare Access or a private network) and do not expose a profile with this plugin to untrusted users.
 
-See the repository [SECURITY.md](../../SECURITY.md) for the trust model and vulnerability reporting.
+See the repository [SECURITY.md](../../SECURITY.md) for the full trust model and vulnerability reporting.
 
 ## Development
 
-`src/client.jsx` is compiled into `client.js` by `scripts/build.mjs` using esbuild. `react` and `react-dom` are external (provided by DSH's browser module loader); `@xterm/xterm` and `@xterm/addon-fit` are bundled along with their CSS. The host half (`index.js`) is an empty plugin: no new host services or routes.
+`src/client.jsx` is compiled into `client.js` by `scripts/build.mjs` using esbuild. `react` and `react-dom` are external (provided by DSH's browser module loader); `@xterm/xterm` and `@xterm/addon-fit` are bundled along with their CSS. Pure helpers live in `src/shell-quote.js` and `src/theme.js`.
 
 ```bash
 pnpm install
@@ -75,7 +90,16 @@ pnpm --filter dsh-system-terminal build
 pnpm --filter dsh-system-terminal test
 ```
 
-Pure helpers live in `src/shell-quote.js` and `src/theme.js`. See [docs/architecture.md](../../docs/architecture.md) and [docs/testing.md](../../docs/testing.md).
+See [docs/architecture.md](../../docs/architecture.md) and [docs/testing.md](../../docs/testing.md).
+
+## Verification
+
+Verified in an isolated DSH `0.2.2-rc.5` Web profile on Linux with Playwright and headless Chromium:
+
+- Multi-terminal UI **25/25**: empty state; folder picker (Home, typed Go, row navigation, open); workspace menu and Files actions append terminals; hidden output persists; switching preserves PIDs and environment; row kill; Kill all confirmation and process cleanup; cancelled picker adds nothing; no console errors.
+- Core regression **18/18**: real bash as the DSH user in the Session folder; `vim` save; `htop`; ANSI colours; resize; light/dark theme; two terminals in different folders; reload reattaches both PIDs and rows; shell exit; Close terminal; row kill; no console errors.
+- Legacy migration **7/7**: old single-terminal binding is adopted with the same live PID and folder; persists as the new list; killing it prevents resurrection after reload.
+- Unit tests for shell quoting and package metadata run in CI.
 
 ## License
 

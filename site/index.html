@@ -79,7 +79,7 @@
         <figure class="shot hero-shot">
           <img
             src="./assets/screenshots/terminal.png"
-            alt="DSH System Terminal open in the DeepSeek Harness left sidebar"
+            alt="DSH System Terminal with multiple terminals in the DeepSeek Harness left sidebar"
             width="1160"
             height="900"
           />
@@ -103,15 +103,18 @@
               </div>
             </div>
             <p class="card-lede">
-              A real Linux shell in the Harness sidebar. Persistent sessions, full-screen apps, and folder-aware launch
-              from any workspace or file row.
+              A real Linux shell page in the Harness sidebar. Multiple persistent terminals with a Terminals switcher,
+              folder chooser, and folder-aware launch from workspaces and Files.
             </p>
             <ul class="feature-list">
               <li>Real PTY with bash — <code>vim</code>, <code>htop</code>, colours and signals work</li>
-              <li>Survives page reloads and tab switches; use <code>tmux</code> across Harness restarts</li>
-              <li>Workspace <strong>⋯</strong> menu → <strong>Open terminal</strong> in that folder</li>
-              <li>Files rows can open a shell in the folder or the file's directory</li>
-              <li>Matches DSH light/dark theme, fonts and resizing</li>
+              <li>Open many terminals at once; each keeps its PID, folder and screen while hidden</li>
+              <li>Terminals switcher, folder picker, per-row kill and confirmed Kill all</li>
+              <li>
+                Workspace <strong>⋯</strong> menu → <strong>Open terminal</strong>; Files rows append a terminal in that
+                folder
+              </li>
+              <li>Survives page reloads; use <code>tmux</code> across Harness restarts</li>
             </ul>
             <div class="card-foot">
               <a href="https://github.com/rohit-bahuguna/dsh-toolkit/blob/main/packages/dsh-system-terminal/README.md"

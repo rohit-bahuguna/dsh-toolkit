@@ -8,14 +8,14 @@ Open-source plugins, skills and guides for [DeepSeek Harness](https://github.com
 
 > **Community project.** DSH Toolkit is independent and is not affiliated with, endorsed by, or sponsored by DeepSeek.
 
-![DSH System Terminal in the DeepSeek Harness sidebar](site/assets/screenshots/terminal.png)
+![DSH System Terminal with multiple terminals in the DeepSeek Harness sidebar](site/assets/screenshots/terminal.png)
 
 ## Contents
 
-| Package                                                         | What it does                                                                                                                             |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [`dsh-system-terminal`](packages/dsh-system-terminal/README.md) | A real Linux terminal in the left sidebar, with persistent shells and folder-aware launch from the workspace menu and the Files manager. |
-| [`dsh-system-files`](packages/dsh-system-files/README.md)       | A full system file manager in the left sidebar: browse, preview, edit, upload, download, rename and delete files and folders.            |
+| Package                                                         | What it does                                                                                                                                                                     |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`dsh-system-terminal`](packages/dsh-system-terminal/README.md) | A multi-terminal Linux shell page in the left sidebar: a Terminals switcher, folder picker, kill controls and folder-aware launch from the workspace menu and the Files manager. |
+| [`dsh-system-files`](packages/dsh-system-files/README.md)       | A full system file manager in the left sidebar: browse, preview, edit, upload, download, rename and delete files and folders.                                                    |
 
 More DSH plugins, skills and documentation will live in this repository as they are built. Each plugin is published as its own npm package, so you install only what you need.
 

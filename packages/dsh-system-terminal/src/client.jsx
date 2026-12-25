@@ -1,12 +1,15 @@
 /**
- * System terminal: a real interactive Linux shell in the left sidebar.
+ * System terminal: a real interactive Linux shell page in the left sidebar.
  *
- * The page reuses the Harness terminal controller's user-terminal API
- * (webTerminals) for PTY allocation, reconnect and screen recovery, and renders
- * the stream with xterm.js. Terminals belong to a chat Session; the page binds
- * to the last chat Session on screen, or the most recently updated Session.
+ * The page owns a per-Session list of terminal occurrences. Each occurrence is
+ * a Harness user terminal created through ctx.webTerminals (real PTY, xterm on
+ * the browser side). Every occurrence records the folder it was opened in; the
+ * first time that occurrence connects, the page sends one shell-quoted cd into
+ * it. Terminals live in the page while it is mounted and survive a browser
+ * reload through the terminal controller's saved bindings.
  */
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import xtermCss from '@xterm/xterm/css/xterm.css'
@@ -19,16 +22,16 @@ const { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalSt
 const PANEL_ID = 'system-terminal'
 const NS = 'systemTerminal'
 const SESSION_STORAGE_KEY = 'system-terminal:last-session'
-const GENERATION_PREFIX = 'system-terminal:generation:'
-const TARGET_PREFIX = 'system-terminal:target:'
+const TERMINALS_PREFIX = 'system-terminal:terminals:'
+const ACTIVE_PREFIX = 'system-terminal:active:'
+const LEGACY_GENERATION_PREFIX = 'system-terminal:generation:'
+const LEGACY_TARGET_PREFIX = 'system-terminal:target:'
 const LAUNCH_EVENT = 'system-terminal:open-at'
 const ICON_KEY = 'system-terminal.terminal'
 const TYPED_INPUT_WINDOW_MS = 250
 const INPUT_GESTURES = ['keydown', 'beforeinput', 'paste', 'compositionend', 'drop', 'mousedown', 'touchstart']
 const FOCUS_REPORTS = new Set(['\x1b[I', '\x1b[O'])
 const TERMINAL_FONT_STACK = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
-const EMPTY_STATE = Object.freeze({ phase: 'idle', writable: false })
-const NO_SUBSCRIBE = () => () => {}
 
 const en = {
   panel: 'Terminal',
@@ -57,15 +60,35 @@ const en = {
   'issue.invalidOutput': 'The terminal produced invalid output.',
   'issue.terminalLimit': 'The terminal limit is reached. Close an unused terminal.',
   'issue.missingTerminal': 'This terminal is no longer available.',
-  'issue.view': 'The terminal view failed.'
+  'issue.view': 'The terminal view failed.',
+  terminals: 'Terminals',
+  killTerminal: 'Kill terminal',
+  killTerminalNamed: 'Kill {name}',
+  killAllTerminals: 'Kill all terminals',
+  killAllTitle: 'Kill all terminals?',
+  killAllBody: 'This stops all {count} terminals open in this page. Terminals in the right sidebar are not affected.',
+  killAllConfirm: 'Kill all',
+  cancel: 'Cancel',
+  close: 'Close',
+  removeTerminal: 'Remove terminal',
+  emptyTerminalsTitle: 'No terminals open',
+  emptyTerminalsBody: 'Open a new terminal in the folder you choose.',
+  folderPickerTitle: 'New terminal — choose a folder',
+  folderPath: 'Folder path',
+  go: 'Go',
+  home: 'Home',
+  openThisFolder: 'Open in this folder',
+  loadingFolders: 'Loading folders…',
+  foldersEmpty: 'No subfolders here.',
+  folderLoadError: 'Could not list this folder: {message}'
 }
 
 /** Last non-empty Session seen on screen, so the Terminal page keeps its chat owner. */
 let rememberedSession
 
-/** Pending "open a terminal at this folder" request consumed by the Terminal page. */
+/** Pending "open a terminal at this folder" requests consumed by the Terminal page. */
 let launchSequence = 0
-let launchRequest = null
+let pendingLaunches = []
 const launchListeners = new Set()
 
 function storageGet(key) {
@@ -84,32 +107,26 @@ function storageSet(key, value) {
   }
 }
 
-function storageRemove(key) {
-  try {
-    window.localStorage.removeItem(key)
-  } catch {
-    /* storage unavailable */
-  }
-}
-
 function rememberSession(sessionId) {
   if (typeof sessionId !== 'string' || sessionId.length === 0) return
   rememberedSession = sessionId
   storageSet(SESSION_STORAGE_KEY, sessionId)
 }
 
-function generationKey(sessionId) {
-  return GENERATION_PREFIX + sessionId
+function terminalsKey(sessionId) {
+  return TERMINALS_PREFIX + sessionId
 }
 
-function readGeneration(sessionId) {
-  const raw = storageGet(generationKey(sessionId))
-  const parsed = raw === null ? 0 : Number.parseInt(raw, 10)
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
+function activeKey(sessionId) {
+  return ACTIVE_PREFIX + sessionId
 }
 
-function targetKey(sessionId, generation) {
-  return TARGET_PREFIX + sessionId + ':' + generation
+function legacyGenerationKey(sessionId) {
+  return LEGACY_GENERATION_PREFIX + sessionId
+}
+
+function legacyTargetKey(sessionId, generation) {
+  return LEGACY_TARGET_PREFIX + sessionId + ':' + generation
 }
 
 function subscribeLaunch(listener) {
@@ -119,21 +136,27 @@ function subscribeLaunch(listener) {
   }
 }
 
-function getLaunchRequest() {
-  return launchRequest
+function getPendingLaunches() {
+  return pendingLaunches
 }
 
 function consumeLaunch(id) {
-  if (launchRequest === null || launchRequest.id !== id) return
-  launchRequest = null
-  for (const listener of launchListeners) listener()
+  const before = pendingLaunches.length
+  pendingLaunches = pendingLaunches.filter((launch) => launch.id !== id)
+  if (pendingLaunches.length !== before) {
+    for (const listener of launchListeners) listener()
+  }
 }
 
 function requestLaunch(ctx, path) {
   if (typeof path !== 'string' || path.length === 0) return
-  launchRequest = { id: ++launchSequence, path }
+  pendingLaunches = [...pendingLaunches, { id: ++launchSequence, path }]
   for (const listener of launchListeners) listener()
-  ctx.layout.selectPanel(PANEL_ID)
+  try {
+    ctx.layout.selectPanel(PANEL_ID)
+  } catch (error) {
+    console.error('system-terminal: could not select the terminal panel', error)
+  }
 }
 
 function resolveSession(ctx) {
@@ -158,6 +181,102 @@ function terminalFontFamily(list) {
   return list === '' || list === undefined ? TERMINAL_FONT_STACK : list + ', ' + TERMINAL_FONT_STACK
 }
 
+function titleFromFolder(folder) {
+  if (typeof folder !== 'string' || folder.length === 0) return 'Terminal'
+  const trimmed = folder.replace(/[\\/]+$/, '')
+  if (trimmed === '') return folder.startsWith('/') ? '/' : folder
+  const parts = trimmed.split(/[\\/]/)
+  const last = parts[parts.length - 1]
+  return last === undefined || last.length === 0 ? 'Terminal' : last
+}
+
+function newEntryId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return 'st-' + crypto.randomUUID()
+  }
+  return 'st-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
+}
+
+function makeEntry(entries, folder) {
+  const cleanFolder = typeof folder === 'string' ? folder : ''
+  const base = titleFromFolder(cleanFolder)
+  const used = new Set(entries.map((entry) => entry.title))
+  let title = base
+  let number = 2
+  while (used.has(title)) {
+    title = base + ' (' + number + ')'
+    number += 1
+  }
+  return { id: newEntryId(), folder: cleanFolder, title, applied: cleanFolder.length === 0 }
+}
+
+function normalizeEntry(value) {
+  if (value === null || typeof value !== 'object') return null
+  const id = value.id
+  if (typeof id !== 'string' || id.length === 0) return null
+  const folder = typeof value.folder === 'string' ? value.folder : ''
+  const title = typeof value.title === 'string' && value.title.length > 0 ? value.title : titleFromFolder(folder)
+  return { id, folder, title, applied: value.applied !== false }
+}
+
+function readEntries(sessionId) {
+  const raw = storageGet(terminalsKey(sessionId))
+  if (raw === null) return null
+  try {
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    const entries = []
+    for (const value of parsed) {
+      const entry = normalizeEntry(value)
+      if (entry !== null) entries.push(entry)
+    }
+    return entries
+  } catch {
+    return []
+  }
+}
+
+function writeEntries(sessionId, entries) {
+  storageSet(terminalsKey(sessionId), JSON.stringify(entries))
+}
+
+function writeActive(sessionId, activeId) {
+  storageSet(activeKey(sessionId), activeId ?? '')
+}
+
+/**
+ * First load after upgrading from the single-terminal page: adopt the saved
+ * binding of the previous "primary" terminal so it stays reachable here.
+ */
+function migrateLegacy(ctx, sessionId) {
+  const rawGeneration = storageGet(legacyGenerationKey(sessionId))
+  const generation = rawGeneration === null ? 0 : Number.parseInt(rawGeneration, 10)
+  if (!Number.isFinite(generation) || generation < 0) return []
+  const contentId = 'system-terminal:' + generation
+  let bound
+  try {
+    bound = ctx.webTerminals.boundTerminal(sessionId, contentId)
+  } catch {
+    return []
+  }
+  if (bound === undefined) return []
+  const target = storageGet(legacyTargetKey(sessionId, generation))
+  const cwd = ctx.sessions.list.getSnapshot().byId?.[sessionId]?.cwd
+  const folder = typeof target === 'string' && target.length > 0 ? target : typeof cwd === 'string' ? cwd : ''
+  return [{ id: contentId, folder, title: titleFromFolder(folder), applied: true }]
+}
+
+function loadWorkspace(ctx, sessionId) {
+  let entries = readEntries(sessionId)
+  if (entries === null) {
+    entries = migrateLegacy(ctx, sessionId)
+    writeEntries(sessionId, entries)
+  }
+  const savedActive = storageGet(activeKey(sessionId))
+  const activeId = entries.some((entry) => entry.id === savedActive) ? savedActive : entries[0]?.id
+  return { entries, activeId }
+}
+
 function TerminalGlyph({ size = 16 }) {
   return (
     <svg
@@ -173,6 +292,76 @@ function TerminalGlyph({ size = 16 }) {
     >
       <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
       <path d="m7 9 3 3-3 3M12.5 15H17" />
+    </svg>
+  )
+}
+
+function CloseGlyph({ size = 14 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="m4 4 8 8M12 4l-8 8" />
+    </svg>
+  )
+}
+
+function PlusGlyph({ size = 16 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M8 3v10M3 8h10" />
+    </svg>
+  )
+}
+
+function TrashGlyph({ size = 16 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2.8 4.4h10.4M6.2 4.4V3.1c0-.4.3-.7.7-.7h2.2c.4 0 .7.3.7.7v1.3M4 4.4l.6 8.2c0 .4.4.8.9.8h5c.5 0 .9-.4.9-.8l.6-8.2M6.5 6.6v4.3M9.5 6.6v4.3" />
+    </svg>
+  )
+}
+
+function FolderGlyph({ size = 16 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M1.8 4.2c0-.5.4-.9.9-.9h3.1l1.3 1.4h5.2c.5 0 .9.4.9.9v5.9c0 .5-.4.9-.9.9H2.7c-.5 0-.9-.4-.9-.9V4.2Z" />
     </svg>
   )
 }
@@ -201,18 +390,7 @@ function useThemeSnapshot(ctx) {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
-function fitScreen(xterm, fit, state, model) {
-  const dimensions = fit?.proposeDimensions()
-  const environment = state.environment
-  if (dimensions === undefined || environment === undefined) return
-  const cols = Math.min(dimensions.cols, environment.maxCols)
-  const rows = Math.min(dimensions.rows, environment.maxRows)
-  if (cols < 2 || rows < 1) return
-  xterm.resize(cols, rows)
-  model.resize(cols, rows)
-}
-
-function TerminalScreen({ state, model, label, theme }) {
+function TerminalScreen({ state, model, label, theme, active }) {
   const element = useRef(null)
   const terminal = useRef(undefined)
   const fit = useRef(undefined)
@@ -220,8 +398,8 @@ function TerminalScreen({ state, model, label, theme }) {
   const lastRevision = useRef(0)
   const fontFamily = terminalFontFamily(theme?.fontFamilies?.terminal ?? '')
   const fontSize = theme?.fontSizes?.terminal ?? 13
-  const current = useRef({ state, fontFamily, fontSize })
-  current.current = { state, fontFamily, fontSize }
+  const current = useRef({ state, active, fontFamily, fontSize })
+  current.current = { state, active, fontFamily, fontSize }
 
   useLayoutEffect(() => {
     const node = element.current
@@ -274,9 +452,9 @@ function TerminalScreen({ state, model, label, theme }) {
       return true
     })
     const measure = () => {
-      const live = current.current.state
-      if (!live.writable || node.clientWidth === 0 || node.clientHeight === 0) return
-      fitScreen(xterm, addon, live, model)
+      const live = current.current
+      if (!live.active || !live.state.writable || node.clientWidth === 0 || node.clientHeight === 0) return
+      fitScreen(xterm, addon, live.state, model)
     }
     const observer = new ResizeObserver(measure)
     observer.observe(node)
@@ -307,7 +485,7 @@ function TerminalScreen({ state, model, label, theme }) {
     xterm.options.fontSize = fontSize
     const live = current.current.state
     const node = element.current
-    if (live.writable && node !== null && node.clientWidth > 0 && node.clientHeight > 0) {
+    if (current.current.active && live.writable && node !== null && node.clientWidth > 0 && node.clientHeight > 0) {
       fitScreen(xterm, fit.current, live, model)
     }
   }, [fontFamily, fontSize, model])
@@ -331,12 +509,12 @@ function TerminalScreen({ state, model, label, theme }) {
     if (xterm === undefined) return
     xterm.options.disableStdin = !state.writable
     const node = element.current
-    if (state.writable && node !== null && node.clientWidth > 0 && node.clientHeight > 0) {
+    if (active && state.writable && node !== null && node.clientWidth > 0 && node.clientHeight > 0) {
       fitScreen(xterm, fit.current, state, model)
     } else if (state.info !== undefined && !state.writable) {
       xterm.resize(state.info.cols, state.info.rows)
     }
-  }, [state.writable, state.info?.cols, state.info?.rows, model])
+  }, [active, state.writable, state.info?.cols, state.info?.rows, model])
 
   useEffect(() => {
     const xterm = terminal.current
@@ -344,21 +522,32 @@ function TerminalScreen({ state, model, label, theme }) {
   }, [label])
 
   useEffect(() => {
-    if (state.writable) terminal.current?.focus()
-  }, [state.writable, state.phase])
+    if (active && state.writable) terminal.current?.focus()
+  }, [active, state.writable, state.phase])
 
   return (
     <div
       className="stmt-screen"
       ref={element}
       onMouseDown={() => {
-        if (state.writable) terminal.current?.focus()
+        if (active && state.writable) terminal.current?.focus()
       }}
     />
   )
 }
 
-function TerminalBody({ view, state, theme, t, onStartNew }) {
+function fitScreen(xterm, fit, state, model) {
+  const dimensions = fit?.proposeDimensions()
+  const environment = state.environment
+  if (dimensions === undefined || environment === undefined) return
+  const cols = Math.min(dimensions.cols, environment.maxCols)
+  const rows = Math.min(dimensions.rows, environment.maxRows)
+  if (cols < 2 || rows < 1) return
+  xterm.resize(cols, rows)
+  model.resize(cols, rows)
+}
+
+function TerminalBody({ view, state, theme, t, active, onNew, onClose }) {
   const issue = state.issue
   const missing = issue === 'missingTerminal'
   const ended = state.info?.state === 'exited' || state.phase === 'closed'
@@ -385,9 +574,14 @@ function TerminalBody({ view, state, theme, t, onStartNew }) {
           <TerminalGlyph size={36} />
         </span>
         <p role="alert">{t('missingTerminal')}</p>
-        <button type="button" className="stmt-button stmt-buttonPrimary" onClick={onStartNew}>
-          {t('newTerminal')}
-        </button>
+        <div className="stmt-emptyActions">
+          <button type="button" className="stmt-button stmt-buttonPrimary" onClick={onNew}>
+            {t('newTerminal')}
+          </button>
+          <button type="button" className="stmt-button" onClick={onClose}>
+            {t('removeTerminal')}
+          </button>
+        </div>
       </div>
     )
   }
@@ -434,14 +628,19 @@ function TerminalBody({ view, state, theme, t, onStartNew }) {
               </button>
             ))}
           {ended && (
-            <button type="button" className="stmt-button stmt-buttonPrimary" onClick={onStartNew}>
-              {t('newTerminal')}
-            </button>
+            <>
+              <button type="button" className="stmt-button stmt-buttonPrimary" onClick={onNew}>
+                {t('newTerminal')}
+              </button>
+              <button type="button" className="stmt-button" onClick={onClose}>
+                {t('closeTerminal')}
+              </button>
+            </>
           )}
         </div>
       )}
       {state.info !== undefined && (
-        <TerminalScreen state={state} model={view} label={t('terminalLabel')} theme={theme} />
+        <TerminalScreen state={state} model={view} label={t('terminalLabel')} theme={theme} active={active} />
       )}
       {error !== undefined && (
         <p className="stmt-error" role="alert">
@@ -452,180 +651,579 @@ function TerminalBody({ view, state, theme, t, onStartNew }) {
   )
 }
 
+function TerminalPane({ ctx, sessionId, entry, active, theme, t, onKill, onNew, onFolderApplied }) {
+  const view = useMemo(() => ctx.webTerminals.view(sessionId, entry.id, entry.id), [ctx, sessionId, entry.id])
+
+  useEffect(() => {
+    if (view === undefined) return undefined
+    return view.mount()
+  }, [view])
+
+  const subscribeState = useMemo(() => (onChange) => view.state.subscribe(onChange), [view])
+  const getState = useMemo(() => () => view.state.getSnapshot(), [view])
+  const state = useSyncExternalStore(subscribeState, getState, getState)
+  const appliedRef = useRef(onFolderApplied)
+  appliedRef.current = onFolderApplied
+  const holdRetries = useRef(0)
+
+  // The shared terminal service briefly owns window holds for sidebar tabs; a
+  // view mounted by this page can lose such a hold while another terminal is
+  // being allocated. The shell is still alive, so reattach without asking.
+  useEffect(() => {
+    if (state.phase === 'connected') {
+      holdRetries.current = 0
+      return undefined
+    }
+    if (state.phase !== 'failed' || state.info === undefined || state.info.state !== 'running') return undefined
+    const message = state.error ?? ''
+    if (!/window hold released/i.test(message)) return undefined
+    if (holdRetries.current >= 8) return undefined
+    holdRetries.current += 1
+    const delay = 120 * Math.min(4, holdRetries.current)
+    const timer = window.setTimeout(() => {
+      view.connect()
+    }, delay)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [state.phase, state.error, state.info?.state, view])
+
+  useEffect(() => {
+    if (entry.applied !== false || entry.folder === '') return undefined
+    if (state.phase !== 'connected' || state.writable !== true) return undefined
+    const timer = window.setTimeout(() => {
+      view.write('cd -- ' + shellQuote(entry.folder) + '\r', false)
+      appliedRef.current(entry.id)
+    }, 250)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [entry.applied, entry.folder, entry.id, state.phase, state.writable, view])
+
+  return (
+    <div className="stmt-pane" style={{ display: active ? undefined : 'none' }}>
+      <TerminalBody
+        view={view}
+        state={state}
+        theme={theme}
+        t={t}
+        active={active}
+        onNew={onNew}
+        onClose={() => {
+          onKill(entry.id)
+        }}
+      />
+    </div>
+  )
+}
+
+function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
+  const [request, setRequest] = useState({ path: initialPath || '', nonce: 0 })
+  const [draft, setDraft] = useState(initialPath || '')
+  const [listing, setListing] = useState(undefined)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(undefined)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setError(undefined)
+    setListing(undefined)
+    const path = request.path === '' ? undefined : request.path
+    Promise.resolve()
+      .then(() => ctx.uiWorkspace.listDirectory(path, controller.signal))
+      .then((result) => {
+        if (controller.signal.aborted) return
+        setListing(result)
+        setDraft(result.path)
+        setLoading(false)
+      })
+      .catch((reason) => {
+        if (controller.signal.aborted) return
+        setError(reason instanceof Error ? reason.message : String(reason))
+        setLoading(false)
+      })
+    return () => {
+      controller.abort()
+    }
+  }, [ctx, request])
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      onCancel()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [onCancel])
+
+  function navigate(path) {
+    setDraft(path)
+    setRequest((previous) => ({ path, nonce: previous.nonce + 1 }))
+  }
+
+  function submit(event) {
+    event.preventDefault()
+    navigate(draft.trim())
+  }
+
+  return (
+    <div
+      className="stmt-modalBackdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel()
+      }}
+    >
+      <div className="stmt-modal" role="dialog" aria-modal="true" aria-label={t('folderPickerTitle')}>
+        <header className="stmt-modalHeader">
+          <h2 className="stmt-modalTitle">{t('folderPickerTitle')}</h2>
+          <button
+            type="button"
+            className="stmt-iconButton"
+            aria-label={t('close')}
+            title={t('close')}
+            onClick={onCancel}
+          >
+            <CloseGlyph />
+          </button>
+        </header>
+        <form className="stmt-pathForm" onSubmit={submit}>
+          <label className="stmt-srOnly" htmlFor="stmt-folder-path">
+            {t('folderPath')}
+          </label>
+          <input
+            id="stmt-folder-path"
+            className="stmt-pathInput"
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value)
+            }}
+            aria-label={t('folderPath')}
+            placeholder="/path/to/folder"
+            spellCheck={false}
+            autoFocus
+          />
+          <button type="submit" className="stmt-button">
+            {t('go')}
+          </button>
+          <button
+            type="button"
+            className="stmt-button"
+            onClick={() => {
+              navigate('')
+            }}
+          >
+            {t('home')}
+          </button>
+        </form>
+        {listing !== undefined && (
+          <nav className="stmt-crumbs" aria-label={t('folderPath')}>
+            {listing.crumbs.map((crumb, index) => (
+              <span key={crumb.path} className="stmt-crumbWrap">
+                {index > 0 ? (
+                  <span className="stmt-crumbSep" aria-hidden="true">
+                    ›
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  className="stmt-crumb"
+                  onClick={() => {
+                    navigate(crumb.path)
+                  }}
+                >
+                  {crumb.name}
+                </button>
+              </span>
+            ))}
+          </nav>
+        )}
+        <div className="stmt-dirList" role="region" aria-label={t('folderPickerTitle')}>
+          {loading ? <p className="stmt-dirStatus">{t('loadingFolders')}</p> : null}
+          {!loading && error !== undefined ? (
+            <p className="stmt-dirStatus stmt-dirError" role="alert">
+              {t('folderLoadError', { message: error })}
+            </p>
+          ) : null}
+          {!loading && error === undefined && listing !== undefined && listing.entries.length === 0 ? (
+            <p className="stmt-dirStatus">{t('foldersEmpty')}</p>
+          ) : null}
+          {!loading && error === undefined && listing !== undefined
+            ? listing.entries.map((entry) => (
+                <button
+                  key={entry.path}
+                  type="button"
+                  className="stmt-dirRow"
+                  onClick={() => {
+                    navigate(entry.path)
+                  }}
+                  title={entry.path}
+                >
+                  <span className="stmt-dirIcon" aria-hidden="true">
+                    <FolderGlyph size={15} />
+                  </span>
+                  <span className="stmt-dirName">{entry.name}</span>
+                </button>
+              ))
+            : null}
+        </div>
+        <footer className="stmt-modalFooter">
+          <span className="stmt-modalPath" title={listing?.path ?? ''}>
+            {listing?.path ?? ''}
+          </span>
+          <div className="stmt-modalActions">
+            <button type="button" className="stmt-button" onClick={onCancel}>
+              {t('cancel')}
+            </button>
+            <button
+              type="button"
+              className="stmt-button stmt-buttonPrimary"
+              disabled={listing === undefined || loading || error !== undefined}
+              onClick={() => {
+                if (listing !== undefined) onPick(listing.path)
+              }}
+            >
+              {t('openThisFolder')}
+            </button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  )
+}
+
+function ConfirmKillAll({ count, t, onCancel, onConfirm }) {
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      onCancel()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [onCancel])
+
+  return (
+    <div
+      className="stmt-modalBackdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel()
+      }}
+    >
+      <div className="stmt-modal stmt-modalNarrow" role="alertdialog" aria-modal="true" aria-label={t('killAllTitle')}>
+        <header className="stmt-modalHeader">
+          <h2 className="stmt-modalTitle">{t('killAllTitle')}</h2>
+          <button
+            type="button"
+            className="stmt-iconButton"
+            aria-label={t('close')}
+            title={t('close')}
+            onClick={onCancel}
+          >
+            <CloseGlyph />
+          </button>
+        </header>
+        <div className="stmt-modalBody">
+          <p>{t('killAllBody', { count: String(count) })}</p>
+        </div>
+        <footer className="stmt-modalFooter">
+          <div className="stmt-modalActions stmt-modalActionsEnd">
+            <button type="button" className="stmt-button" onClick={onCancel}>
+              {t('cancel')}
+            </button>
+            <button type="button" className="stmt-button stmt-buttonDanger" onClick={onConfirm}>
+              {t('killAllConfirm')}
+            </button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  )
+}
+
+function TerminalWorkspace({ ctx, sessionId, theme, t }) {
+  const launches = useSyncExternalStore(subscribeLaunch, getPendingLaunches, getPendingLaunches)
+  const [workspace, setWorkspace] = useState(() => loadWorkspace(ctx, sessionId))
+  const [picker, setPicker] = useState(null)
+  const [confirmKillAll, setConfirmKillAll] = useState(false)
+  const handledLaunches = useRef(new Set())
+  const { entries } = workspace
+
+  useEffect(() => {
+    writeEntries(sessionId, workspace.entries)
+    writeActive(sessionId, workspace.activeId)
+  }, [workspace, sessionId])
+
+  useEffect(() => {
+    const fresh = launches.filter((launch) => !handledLaunches.current.has(launch.id))
+    if (fresh.length === 0) return
+    for (const launch of fresh) {
+      handledLaunches.current.add(launch.id)
+      consumeLaunch(launch.id)
+    }
+    setWorkspace((previous) => {
+      const nextEntries = [...previous.entries]
+      let last
+      for (const launch of fresh) {
+        last = makeEntry(nextEntries, launch.path)
+        nextEntries.push(last)
+      }
+      if (last === undefined) return previous
+      return { entries: nextEntries, activeId: last.id }
+    })
+  }, [launches])
+
+  const activeEntry = entries.find((entry) => entry.id === workspace.activeId) ?? entries[0]
+  const session = ctx.sessions.list.getSnapshot().byId?.[sessionId]
+  const sessionTitle = session?.displayTitle ?? ''
+
+  function addTerminal(folder) {
+    setPicker(null)
+    setWorkspace((previous) => {
+      const entry = makeEntry(previous.entries, folder)
+      return { entries: [...previous.entries, entry], activeId: entry.id }
+    })
+  }
+
+  function openPicker() {
+    const current = entries.find((entry) => entry.id === workspace.activeId) ?? entries[0]
+    const initialPath = current?.folder || session?.cwd || ''
+    setPicker({ initialPath })
+  }
+
+  function selectTerminal(id) {
+    setWorkspace((previous) => ({ ...previous, activeId: id }))
+  }
+
+  function killTerminal(id) {
+    ctx.webTerminals.close(sessionId, id, id)
+    setWorkspace((previous) => {
+      const index = previous.entries.findIndex((entry) => entry.id === id)
+      if (index < 0) return previous
+      const nextEntries = previous.entries.filter((entry) => entry.id !== id)
+      let activeId = previous.activeId
+      if (activeId === id) activeId = nextEntries[Math.min(index, nextEntries.length - 1)]?.id
+      return { entries: nextEntries, activeId }
+    })
+  }
+
+  function killAllTerminals() {
+    for (const entry of entries) ctx.webTerminals.close(sessionId, entry.id, entry.id)
+    setWorkspace({ entries: [], activeId: undefined })
+    setConfirmKillAll(false)
+  }
+
+  function markFolderApplied(id) {
+    setWorkspace((previous) => {
+      const index = previous.entries.findIndex((entry) => entry.id === id)
+      if (index < 0 || previous.entries[index].applied !== false) return previous
+      const nextEntries = previous.entries.slice()
+      nextEntries[index] = { ...nextEntries[index], applied: true }
+      return { ...previous, entries: nextEntries }
+    })
+  }
+
+  return (
+    <section className="stmt-page" data-system-terminal>
+      <style>
+        {xtermCss}
+        {CSS}
+      </style>
+      <header className="stmt-header">
+        <div className="stmt-heading">
+          <span className="stmt-glyph">
+            <TerminalGlyph size={18} />
+          </span>
+          <span className="stmt-title">{t('title')}</span>
+          {sessionTitle.length > 0 && (
+            <span className="stmt-session" title={sessionTitle}>
+              {t('forSession', { name: sessionTitle })}
+            </span>
+          )}
+        </div>
+      </header>
+      <div className="stmt-workspace">
+        <div className="stmt-main">
+          {entries.length === 0 ? (
+            <div className="stmt-empty">
+              <span className="stmt-glyph">
+                <TerminalGlyph size={36} />
+              </span>
+              <p className="stmt-emptyTitle">{t('emptyTerminalsTitle')}</p>
+              <p>{t('emptyTerminalsBody')}</p>
+              <button type="button" className="stmt-button stmt-buttonPrimary" onClick={openPicker}>
+                {t('newTerminal')}
+              </button>
+            </div>
+          ) : (
+            entries.map((entry) => (
+              <TerminalPane
+                key={entry.id}
+                ctx={ctx}
+                sessionId={sessionId}
+                entry={entry}
+                active={entry.id === activeEntry?.id}
+                theme={theme}
+                t={t}
+                onKill={killTerminal}
+                onNew={openPicker}
+                onFolderApplied={markFolderApplied}
+              />
+            ))
+          )}
+        </div>
+        {entries.length > 0 && (
+          <aside className="stmt-sidebar" aria-label={t('terminals')}>
+            <div className="stmt-sidebarHeader">
+              <span className="stmt-sidebarTitle">{t('terminals')}</span>
+              <span className="stmt-sidebarCount">{entries.length}</span>
+              <span className="stmt-sidebarActions">
+                <button
+                  type="button"
+                  className="stmt-iconButton"
+                  aria-label={t('newTerminal')}
+                  title={t('newTerminal')}
+                  onClick={openPicker}
+                >
+                  <PlusGlyph />
+                </button>
+                <button
+                  type="button"
+                  className="stmt-iconButton"
+                  aria-label={t('killAllTerminals')}
+                  title={t('killAllTerminals')}
+                  onClick={() => {
+                    setConfirmKillAll(true)
+                  }}
+                >
+                  <TrashGlyph />
+                </button>
+              </span>
+            </div>
+            <ul className="stmt-terminalList">
+              {entries.map((entry) => (
+                <li
+                  key={entry.id}
+                  className={'stmt-terminalItem' + (entry.id === activeEntry?.id ? ' stmt-terminalItemActive' : '')}
+                >
+                  <button
+                    type="button"
+                    className="stmt-terminalSelect"
+                    aria-current={entry.id === activeEntry?.id ? 'true' : undefined}
+                    title={entry.folder || entry.title}
+                    onClick={() => {
+                      selectTerminal(entry.id)
+                    }}
+                  >
+                    <span className="stmt-terminalIcon" aria-hidden="true">
+                      <TerminalGlyph size={15} />
+                    </span>
+                    <span className="stmt-terminalText">
+                      <span className="stmt-terminalName">{entry.title}</span>
+                      {entry.folder.length > 0 ? (
+                        <span className="stmt-terminalPath" title={entry.folder}>
+                          {entry.folder}
+                        </span>
+                      ) : null}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="stmt-terminalKill"
+                    aria-label={t('killTerminalNamed', { name: entry.title })}
+                    title={t('killTerminal')}
+                    onClick={() => {
+                      killTerminal(entry.id)
+                    }}
+                  >
+                    <CloseGlyph />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
+      </div>
+      {picker !== null &&
+        createPortal(
+          <FolderPicker
+            ctx={ctx}
+            initialPath={picker.initialPath}
+            t={t}
+            onCancel={() => {
+              setPicker(null)
+            }}
+            onPick={addTerminal}
+          />,
+          document.body
+        )}
+      {confirmKillAll &&
+        createPortal(
+          <ConfirmKillAll
+            count={entries.length}
+            t={t}
+            onCancel={() => {
+              setConfirmKillAll(false)
+            }}
+            onConfirm={killAllTerminals}
+          />,
+          document.body
+        )}
+    </section>
+  )
+}
+
 function makePage(ctx) {
   return function SystemTerminalPage({ t: injectedT }) {
     const t = injectedT ?? ctx.locale.bind(NS)
     const sessionId = useResolvedSession(ctx)
     const theme = useThemeSnapshot(ctx)
-    const launch = useSyncExternalStore(subscribeLaunch, getLaunchRequest, getLaunchRequest)
-    const [overrides, setOverrides] = useState({})
-    const [closed, setClosed] = useState(false)
-    const previousSession = useRef(sessionId)
-
-    useEffect(() => {
-      if (previousSession.current !== sessionId) {
-        previousSession.current = sessionId
-        setClosed(false)
-      }
-    }, [sessionId])
-
-    const generation = sessionId === undefined ? 0 : (overrides[sessionId] ?? readGeneration(sessionId))
-    const key = PANEL_ID + ':' + generation
-    const contentId = panelContentId(generation)
-
-    const view = useMemo(() => {
-      if (sessionId === undefined || closed) return undefined
-      return ctx.webTerminals.view(sessionId, key, contentId)
-    }, [sessionId, key, contentId, closed])
-
-    useEffect(() => {
-      if (view === undefined) return undefined
-      return view.mount()
-    }, [view])
-
-    const subscribeState = useMemo(
-      () => (view === undefined ? NO_SUBSCRIBE : (onChange) => view.state.subscribe(onChange)),
-      [view]
-    )
-    const getState = useMemo(() => (view === undefined ? () => EMPTY_STATE : () => view.state.getSnapshot()), [view])
-    const state = useSyncExternalStore(subscribeState, getState, getState)
-
-    function bumpGeneration(targetPath) {
-      if (sessionId === undefined) return
-      // An exited or failed terminal still counts toward the Session's retained
-      // terminal quota. Close the old identity before allocating its replacement.
-      if (view !== undefined) {
-        const snapshot = view.state.getSnapshot()
-        if (snapshot.issue !== 'missingTerminal') {
-          ctx.webTerminals.close(sessionId, key, contentId)
-        }
-      }
-      const next = (overrides[sessionId] ?? readGeneration(sessionId)) + 1
-      storageRemove(targetKey(sessionId, generation))
-      storageSet(generationKey(sessionId), String(next))
-      if (typeof targetPath === 'string' && targetPath.length > 0) {
-        storageSet(targetKey(sessionId, next), targetPath)
-      }
-      setOverrides((previous) => ({ ...previous, [sessionId]: next }))
-      setClosed(false)
-    }
-
-    function startNew() {
-      bumpGeneration(undefined)
-    }
-
-    // The workspace menu, its three-dot actions and the Files manager ask for a
-    // terminal in one specific folder. Open a fresh shell and queue the cd below.
-    useEffect(() => {
-      if (launch === null || sessionId === undefined) return
-      consumeLaunch(launch.id)
-      bumpGeneration(launch.path)
-    }, [launch, sessionId])
-
-    const targetPath = sessionId !== undefined && !closed ? storageGet(targetKey(sessionId, generation)) : null
-
-    // Once the fresh shell can take input, enter the requested folder exactly once.
-    useEffect(() => {
-      if (targetPath === null || targetPath === '' || view === undefined) return undefined
-      if (state.phase !== 'connected' || state.writable !== true) return undefined
-      const timer = window.setTimeout(() => {
-        view.write('cd -- ' + shellQuote(targetPath) + '\r', false)
-        storageRemove(targetKey(sessionId, generation))
-      }, 250)
-      return () => {
-        window.clearTimeout(timer)
-      }
-    }, [targetPath, view, state.phase, state.writable, sessionId, generation])
-
-    function closeCurrent() {
-      if (sessionId === undefined || view === undefined) return
-      storageRemove(targetKey(sessionId, generation))
-      ctx.webTerminals.close(sessionId, key, contentId)
-      setClosed(true)
-    }
-
-    const session = sessionId === undefined ? undefined : ctx.sessions.list.getSnapshot().byId?.[sessionId]
-    const sessionTitle = session?.displayTitle ?? ''
-
-    const busy =
-      (state.info !== undefined && state.info.state === 'running' && state.phase !== 'closed') ||
-      state.phase === 'loading' ||
-      state.phase === 'creating' ||
-      state.phase === 'connecting' ||
-      state.phase === 'connected' ||
-      state.phase === 'disconnected'
-    const showNewInHeader =
-      closed ||
-      state.issue === 'missingTerminal' ||
-      state.info?.state === 'exited' ||
-      state.phase === 'closed' ||
-      state.phase === 'failed'
-
-    return (
-      <section className="stmt-page" data-system-terminal>
-        <style>
-          {xtermCss}
-          {CSS}
-        </style>
-        <header className="stmt-header">
-          <div className="stmt-heading">
-            <span className="stmt-glyph">
-              <TerminalGlyph size={18} />
-            </span>
-            <span className="stmt-title">{t('title')}</span>
-            {sessionTitle.length > 0 && (
-              <span className="stmt-session" title={sessionTitle}>
-                {t('forSession', { name: sessionTitle })}
+    if (sessionId === undefined) {
+      return (
+        <section className="stmt-page" data-system-terminal>
+          <style>
+            {xtermCss}
+            {CSS}
+          </style>
+          <header className="stmt-header">
+            <div className="stmt-heading">
+              <span className="stmt-glyph">
+                <TerminalGlyph size={18} />
               </span>
-            )}
-          </div>
-          <div className="stmt-actions">
-            {sessionId !== undefined &&
-              (showNewInHeader ? (
-                <button type="button" className="stmt-button" onClick={startNew}>
-                  {t('newTerminal')}
-                </button>
-              ) : busy ? (
-                <button type="button" className="stmt-button" onClick={closeCurrent}>
-                  {t('closeTerminal')}
-                </button>
-              ) : (
-                <button type="button" className="stmt-button" onClick={startNew}>
-                  {t('newTerminal')}
-                </button>
-              ))}
-          </div>
-        </header>
-        {sessionId === undefined ? (
+              <span className="stmt-title">{t('title')}</span>
+            </div>
+          </header>
           <div className="stmt-empty">
             <span className="stmt-glyph">
               <TerminalGlyph size={36} />
             </span>
             <p>{t('noSession')}</p>
           </div>
-        ) : closed ? (
-          <div className="stmt-empty">
-            <span className="stmt-glyph">
-              <TerminalGlyph size={36} />
-            </span>
-            <p>{t('closed')}</p>
-            <button type="button" className="stmt-button stmt-buttonPrimary" onClick={startNew}>
-              {t('newTerminal')}
-            </button>
-          </div>
-        ) : view === undefined ? null : (
-          <TerminalBody view={view} state={state} theme={theme} t={t} onStartNew={startNew} />
-        )}
-      </section>
-    )
+        </section>
+      )
+    }
+    return <TerminalWorkspace key={sessionId} ctx={ctx} sessionId={sessionId} theme={theme} t={t} />
   }
 }
 
-function panelContentId(generation) {
-  return PANEL_ID + ':' + generation
-}
-
-export const inject = ['slots', 'locale', 'webTerminals', 'sidebarRight', 'theme', 'sessions', 'layout', 'contextMenus']
+export const inject = [
+  'slots',
+  'locale',
+  'webTerminals',
+  'sidebarRight',
+  'theme',
+  'sessions',
+  'layout',
+  'contextMenus',
+  'uiWorkspace'
+]
 
 export function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { en }), 'system-terminal: dictionaries')
@@ -671,8 +1269,8 @@ export function apply(ctx) {
     'system-terminal: workspace menu'
   )
   // The Files plugin opens a folder terminal through this small browser bridge
-  // and listens for the two availability events. It stays optional: neither
-  // plugin has to be installed for the other to work.
+  // and listens for the two availability events. Either plugin can be installed
+  // without the other. Older Files releases used the DOM event below.
   ctx.effect(() => {
     const bridge = {
       openAt: (path) => {
@@ -686,7 +1284,6 @@ export function apply(ctx) {
       window.dispatchEvent(new CustomEvent('dsh-toolkit:terminal-unavailable'))
     }
   }, 'system-terminal: files bridge')
-  // Older Files plugin releases used a DOM event instead of the bridge.
   ctx.effect(() => {
     const onOpen = (event) => {
       const detail = event && event.detail
@@ -697,7 +1294,7 @@ export function apply(ctx) {
     return () => {
       window.removeEventListener(LAUNCH_EVENT, onOpen)
     }
-  }, 'system-terminal: legacy open-at event')
+  }, 'system-terminal: open-at event')
   ctx.slots.inject('main', () =>
     ctx.slots.register(
       {
