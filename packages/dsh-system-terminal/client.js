@@ -9881,6 +9881,10 @@ var CSS = String.raw`
   backdrop-filter: blur(2px);
 }
 
+.stmt-modalBackdropNested {
+  z-index: 1010;
+}
+
 .stmt-modal {
   display: flex;
   flex-direction: column;
@@ -9971,6 +9975,73 @@ var CSS = String.raw`
   background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12));
 }
 
+.stmt-crumb:disabled,
+.stmt-pathInput:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.stmt-toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 20px 10px;
+}
+
+.stmt-notice {
+  flex: none;
+  margin: 0 20px 8px;
+  padding: 7px 10px;
+  border-radius: var(--dsw-radius-sm, 6px);
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-l2);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.stmt-noticeError {
+  color: var(--dsw-alias-state-error-primary, #c9302c);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #c9302c) 10%, transparent);
+}
+
+.stmt-noticeSuccess {
+  color: var(--dsw-alias-state-business-primary, #4d6bfe);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 10%, transparent);
+}
+
+.stmt-uploadStatus {
+  flex: none;
+  margin: 0 20px 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.stmt-nameForm {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 20px 16px;
+}
+
+.stmt-fieldLabel {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.stmt-fieldError {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary, #c9302c);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .stmt-dirList {
   display: flex;
   flex: 1;
@@ -10001,6 +10072,27 @@ var CSS = String.raw`
 
 .stmt-dirRow:hover {
   background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12));
+}
+
+.stmt-dirRow:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.stmt-dirRowFile {
+  cursor: default;
+}
+
+.stmt-dirRowFile:hover {
+  background: transparent;
+}
+
+.stmt-dirMeta {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .stmt-dirIcon {
@@ -10233,10 +10325,33 @@ function shellQuote(value) {
   return "'" + value.replace(/'/g, "'\\''") + "'";
 }
 
+// src/picker-helpers.js
+function entryNameProblem(value) {
+  if (typeof value !== "string" || value.length === 0) return "required";
+  if (value === "." || value === ".." || /[\\/]/.test(value) || /[\u0000-\u001f\u007f]/.test(value)) {
+    return "invalid";
+  }
+  if (new TextEncoder().encode(value).length > 255) return "invalid";
+  return null;
+}
+function folderUploadPart(relativePath) {
+  if (typeof relativePath !== "string" || relativePath.length === 0) return null;
+  const parts = relativePath.split("/");
+  if (parts.length < 2) return null;
+  for (const part of parts) {
+    if (entryNameProblem(part) !== null) return null;
+  }
+  return { folder: parts[0], relative: parts.slice(1).join("/") };
+}
+function numberedName(name, index) {
+  return index === 0 ? name : `${name} (${index})`;
+}
+
 // src/client.jsx
-var { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } = React;
+var { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } = React;
 var PANEL_ID = "system-terminal";
 var NS = "systemTerminal";
+var API_ROOT = "api/system-terminal";
 var SESSION_STORAGE_KEY = "system-terminal:last-session";
 var TERMINALS_PREFIX = "system-terminal:terminals:";
 var ACTIVE_PREFIX = "system-terminal:active:";
@@ -10294,8 +10409,33 @@ var en2 = {
   home: "Home",
   openThisFolder: "Open in this folder",
   loadingFolders: "Loading folders\u2026",
-  foldersEmpty: "No subfolders here.",
-  folderLoadError: "Could not list this folder: {message}"
+  foldersEmpty: "This folder is empty.",
+  folderLoadError: "Could not list this folder: {message}",
+  truncatedFolder: "More items exist in this folder than can be shown here.",
+  newFile: "New file",
+  newFolder: "New folder",
+  uploadFiles: "Upload files",
+  uploadFolder: "Upload folder",
+  uploadFolderHint: "Upload folder (empty subfolders are skipped)",
+  fileNameLabel: "File name",
+  folderNameLabel: "Folder name",
+  fileNamePlaceholder: "untitled.txt",
+  folderNamePlaceholder: "New folder",
+  create: "Create",
+  nameRequired: "Enter a name.",
+  nameInvalid: "Use a single name without slashes or control characters.",
+  createdFile: "Created {name}",
+  createdFolder: "Created folder {name}",
+  uploading: "Uploading {current} of {total}: {name}",
+  uploadDoneOne: "Uploaded 1 item.",
+  uploadDoneMany: "Uploaded {count} items.",
+  uploadFailed: "Upload failed: {message}",
+  uploadPartial: "Uploaded {uploaded} of {total}; {failed} failed: {names}",
+  uploadFolderEmpty: "No files were found in that folder.",
+  uploadInvalidPath: "The browser did not report a folder path for {name}.",
+  uploadTooLong: "No available name was found for the uploaded folder.",
+  uploadFailedFolder: "Could not create the uploaded folder: {message}",
+  preparingFolder: "Preparing folder {name}\u2026"
 };
 var rememberedSession;
 var launchSequence = 0;
@@ -10460,6 +10600,68 @@ function loadWorkspace(ctx, sessionId) {
   const activeId = entries.some((entry) => entry.id === savedActive) ? savedActive : entries[0]?.id;
   return { entries, activeId };
 }
+function routeUrl(suffix, query) {
+  const url = new URL(`${API_ROOT}/${suffix}`, document.baseURI);
+  if (query !== void 0) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== void 0 && value !== null) url.searchParams.set(key, String(value));
+    }
+  }
+  return url;
+}
+function parseJsonResponse(response, text) {
+  let payload;
+  if (text.length > 0) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+    }
+  }
+  if (!response.ok || payload?.ok !== true) {
+    const message = payload?.error?.message ?? (text.trim() || `Request failed (${response.status}).`);
+    const error = new Error(message);
+    error.code = payload?.error?.code;
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+async function jsonRequest(suffix, { method = "GET", query, body, signal } = {}) {
+  const response = await fetch(routeUrl(suffix, query), {
+    method,
+    headers: {
+      accept: "application/json",
+      ...body === void 0 ? {} : { "content-type": "application/json" }
+    },
+    body: body === void 0 ? void 0 : JSON.stringify(body),
+    credentials: "same-origin",
+    signal
+  });
+  return parseJsonResponse(response, await response.text());
+}
+async function uploadFileTo(directory, file, { relative, signal } = {}) {
+  const query = relative === void 0 ? { path: directory, name: file.name } : { path: directory, relative };
+  const response = await fetch(routeUrl("upload", query), {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/octet-stream" },
+    body: file,
+    credentials: "same-origin",
+    signal
+  });
+  return parseJsonResponse(response, await response.text());
+}
+function formatBytes(bytes) {
+  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0) return "\u2014";
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index += 1;
+  }
+  return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${units[index]}`;
+}
 function TerminalGlyph({ size = 16 }) {
   return /* @__PURE__ */ React.createElement(
     "svg",
@@ -10542,6 +10744,24 @@ function FolderGlyph({ size = 16 }) {
       "aria-hidden": "true"
     },
     /* @__PURE__ */ React.createElement("path", { d: "M1.8 4.2c0-.5.4-.9.9-.9h3.1l1.3 1.4h5.2c.5 0 .9.4.9.9v5.9c0 .5-.4.9-.9.9H2.7c-.5 0-.9-.4-.9-.9V4.2Z" })
+  );
+}
+function FileGlyph({ size = 15 }) {
+  return /* @__PURE__ */ React.createElement(
+    "svg",
+    {
+      width: size,
+      height: size,
+      viewBox: "0 0 16 16",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "1.4",
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true"
+    },
+    /* @__PURE__ */ React.createElement("path", { d: "M4 1.8h5l3 3v9.4H4V1.8Z" }),
+    /* @__PURE__ */ React.createElement("path", { d: "M9 1.8v3h3" })
   );
 }
 function TerminalPanelIcon({ size }) {
@@ -10817,19 +11037,125 @@ function TerminalPane({ ctx, sessionId, entry, active, theme, t, onKill, onNew, 
     }
   ));
 }
-function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
+function NameDialog({ title, label, placeholder, initialValue = "", submitLabel, onClose, onSubmit, t }) {
+  const inputId = useId();
+  const formId = useId();
+  const [value, setValue] = useState(initialValue);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(void 0);
+  const [touched, setTouched] = useState(false);
+  const problem = entryNameProblem(value);
+  const validation = problem === null ? void 0 : t(problem === "required" ? "nameRequired" : "nameInvalid");
+  const validationId = inputId + "-validation";
+  const errorId = inputId + "-error";
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== "Escape" || busy) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [busy, onClose]);
+  async function submit(event) {
+    event.preventDefault();
+    setTouched(true);
+    if (problem !== null || busy) return;
+    setBusy(true);
+    setError(void 0);
+    try {
+      await onSubmit(value);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : String(submitError));
+    } finally {
+      setBusy(false);
+    }
+  }
+  function close() {
+    if (!busy) onClose();
+  }
+  const describedBy = [touched && validation !== void 0 ? validationId : null, error !== void 0 ? errorId : null].filter(Boolean).join(" ") || void 0;
+  return (0, import_react_dom.createPortal)(
+    /* @__PURE__ */ React.createElement(
+      "div",
+      {
+        className: "stmt-modalBackdrop stmt-modalBackdropNested",
+        role: "presentation",
+        onMouseDown: (event) => {
+          if (event.target === event.currentTarget) close();
+        }
+      },
+      /* @__PURE__ */ React.createElement("div", { className: "stmt-modal stmt-modalNarrow", role: "dialog", "aria-modal": "true", "aria-label": title }, /* @__PURE__ */ React.createElement("header", { className: "stmt-modalHeader" }, /* @__PURE__ */ React.createElement("h2", { className: "stmt-modalTitle" }, title), /* @__PURE__ */ React.createElement(
+        "button",
+        {
+          type: "button",
+          className: "stmt-iconButton",
+          "aria-label": t("close"),
+          title: t("close"),
+          onClick: close,
+          disabled: busy
+        },
+        /* @__PURE__ */ React.createElement(CloseGlyph, null)
+      )), /* @__PURE__ */ React.createElement("form", { id: formId, className: "stmt-nameForm", onSubmit: submit, noValidate: true }, /* @__PURE__ */ React.createElement("label", { className: "stmt-fieldLabel", htmlFor: inputId }, label), /* @__PURE__ */ React.createElement(
+        "input",
+        {
+          id: inputId,
+          className: "stmt-pathInput",
+          value,
+          placeholder,
+          onChange: (event) => {
+            setValue(event.currentTarget.value);
+            if (error !== void 0) setError(void 0);
+          },
+          onBlur: () => {
+            setTouched(true);
+          },
+          autoComplete: "off",
+          autoCapitalize: "off",
+          autoCorrect: "off",
+          spellCheck: false,
+          autoFocus: true,
+          disabled: busy,
+          "aria-invalid": touched && validation !== void 0 ? "true" : void 0,
+          "aria-describedby": describedBy
+        }
+      ), touched && validation !== void 0 ? /* @__PURE__ */ React.createElement("p", { id: validationId, className: "stmt-fieldError", role: "alert" }, validation) : null, error !== void 0 ? /* @__PURE__ */ React.createElement("p", { id: errorId, className: "stmt-fieldError", role: "alert" }, error) : null), /* @__PURE__ */ React.createElement("footer", { className: "stmt-modalFooter" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-modalPath" }), /* @__PURE__ */ React.createElement("div", { className: "stmt-modalActions" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button", onClick: close, disabled: busy }, t("cancel")), /* @__PURE__ */ React.createElement(
+        "button",
+        {
+          type: "submit",
+          form: formId,
+          className: "stmt-button stmt-buttonPrimary",
+          disabled: busy || touched && validation !== void 0
+        },
+        submitLabel
+      ))))
+    ),
+    document.body
+  );
+}
+function FolderPicker({ initialPath, t, onCancel, onPick }) {
   const [request, setRequest] = useState({ path: initialPath || "", nonce: 0 });
   const [draft, setDraft] = useState(initialPath || "");
   const [listing, setListing] = useState(void 0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(void 0);
+  const [naming, setNaming] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const [uploading, setUploading] = useState(null);
+  const uploadInputRef = useRef(null);
+  const uploadFolderInputRef = useRef(null);
+  const uploadAbortRef = useRef(null);
+  const noticeSeqRef = useRef(0);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError(void 0);
     setListing(void 0);
     const path = request.path === "" ? void 0 : request.path;
-    Promise.resolve().then(() => ctx.uiWorkspace.listDirectory(path, controller.signal)).then((result) => {
+    Promise.resolve().then(() => jsonRequest("list", { query: { path }, signal: controller.signal })).then((result) => {
       if (controller.signal.aborted) return;
       setListing(result);
       setDraft(result.path);
@@ -10842,8 +11168,17 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
     return () => {
       controller.abort();
     };
-  }, [ctx, request]);
+  }, [request]);
   useEffect(() => {
+    uploadFolderInputRef.current?.setAttribute("webkitdirectory", "");
+  }, [listing]);
+  useEffect(() => {
+    return () => {
+      uploadAbortRef.current?.abort();
+    };
+  }, []);
+  useEffect(() => {
+    if (naming !== null) return void 0;
     const onKey = (event) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -10853,14 +11188,163 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [onCancel]);
+  }, [naming, onCancel]);
+  function setNoticeMessage(text, tone = "success") {
+    noticeSeqRef.current += 1;
+    setNotice({ id: noticeSeqRef.current, text, tone });
+  }
   function navigate(path) {
     setDraft(path);
+    setNotice(null);
+    setRequest((previous) => ({ path, nonce: previous.nonce + 1 }));
+  }
+  function reload(path) {
+    if (path === "") return;
     setRequest((previous) => ({ path, nonce: previous.nonce + 1 }));
   }
   function submit(event) {
     event.preventDefault();
+    if (uploading !== null) return;
     navigate(draft.trim());
+  }
+  const isUploading = uploading !== null;
+  const canAct = listing !== void 0 && !loading && error === void 0 && !isUploading;
+  async function submitCreate(name) {
+    if (listing === void 0 || naming === null) return;
+    const kind = naming.kind;
+    const directory = listing.path;
+    const result = await jsonRequest("create", {
+      method: "POST",
+      body: { dir: directory, name, type: kind }
+    });
+    setNaming(null);
+    setNotice(null);
+    setNoticeMessage(t(kind === "file" ? "createdFile" : "createdFolder", { name: result.name }));
+    reload(directory);
+  }
+  function reportUploadResult(uploaded, total, failures) {
+    if (failures.length === 0) {
+      setNoticeMessage(uploaded === 1 ? t("uploadDoneOne") : t("uploadDoneMany", { count: String(uploaded) }));
+      return;
+    }
+    if (total === 1 && failures.length === 1) {
+      setNoticeMessage(t("uploadFailed", { message: failures[0].message }), "error");
+      return;
+    }
+    const names = failures.slice(0, 4).map((item) => item.name).join(", ") + (failures.length > 4 ? "\u2026" : "");
+    setNoticeMessage(
+      t("uploadPartial", {
+        uploaded: String(uploaded),
+        total: String(total),
+        failed: String(failures.length),
+        names
+      }),
+      "error"
+    );
+  }
+  async function uploadFiles(files, folderUpload) {
+    if (listing === void 0 || isUploading || files.length === 0) return;
+    const directory = listing.path;
+    setNotice(null);
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    let uploaded = 0;
+    const failures = [];
+    try {
+      if (!folderUpload) {
+        for (let index = 0; index < files.length; index += 1) {
+          if (controller.signal.aborted) break;
+          const file = files[index];
+          setUploading({ current: index + 1, total: files.length, name: file.name });
+          try {
+            await uploadFileTo(directory, file, { signal: controller.signal });
+            uploaded += 1;
+          } catch (uploadError) {
+            if (controller.signal.aborted || uploadError?.name === "AbortError") break;
+            failures.push({
+              name: file.name,
+              message: uploadError instanceof Error ? uploadError.message : String(uploadError)
+            });
+          }
+        }
+      } else {
+        const entries = [];
+        for (const file of files) {
+          const part = folderUploadPart(file.webkitRelativePath);
+          if (part === null) {
+            failures.push({
+              name: file.name,
+              message: t("uploadInvalidPath", { name: file.name })
+            });
+            continue;
+          }
+          entries.push({ file, part });
+        }
+        const top = entries[0]?.part.folder;
+        if (entries.length === 0) {
+          setNoticeMessage(failures.length > 0 ? failures[0].message : t("uploadFolderEmpty"), "error");
+          return;
+        }
+        setUploading({ current: 0, total: entries.length, name: top });
+        let folder;
+        for (let index = 0; index < 1e3; index += 1) {
+          const candidate = numberedName(top, index);
+          try {
+            folder = await jsonRequest("create", {
+              method: "POST",
+              body: { dir: directory, name: candidate, type: "directory" },
+              signal: controller.signal
+            });
+            break;
+          } catch (createError) {
+            if (createError?.code === "already-exists") continue;
+            throw createError;
+          }
+        }
+        if (folder === void 0) throw new Error(t("uploadTooLong"));
+        for (let index = 0; index < entries.length; index += 1) {
+          if (controller.signal.aborted) break;
+          const { file, part } = entries[index];
+          setUploading({
+            current: index + 1,
+            total: entries.length,
+            name: part.folder + "/" + part.relative
+          });
+          try {
+            await uploadFileTo(folder.path, file, { relative: part.relative, signal: controller.signal });
+            uploaded += 1;
+          } catch (uploadError) {
+            if (controller.signal.aborted || uploadError?.name === "AbortError") break;
+            failures.push({
+              name: part.folder + "/" + part.relative,
+              message: uploadError instanceof Error ? uploadError.message : String(uploadError)
+            });
+          }
+        }
+      }
+    } catch (uploadError) {
+      if (!controller.signal.aborted) {
+        failures.push({
+          name: folderUpload ? entriesTop(files) : files[0]?.name ?? "",
+          message: uploadError instanceof Error ? uploadError.message : String(uploadError)
+        });
+      }
+    } finally {
+      if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
+      setUploading(null);
+    }
+    if (controller.signal.aborted) return;
+    reload(directory);
+    reportUploadResult(uploaded, files.length, failures);
+  }
+  function entriesTop(files) {
+    const first = folderUploadPart(files[0]?.webkitRelativePath);
+    return first === null || first === void 0 ? files[0]?.name ?? "" : first.folder;
+  }
+  function handleUploadInput(event, folderUpload) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    void uploadFiles(files, folderUpload);
   }
   return /* @__PURE__ */ React.createElement(
     "div",
@@ -10887,6 +11371,7 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
         id: "stmt-folder-path",
         className: "stmt-pathInput",
         value: draft,
+        disabled: isUploading,
         onChange: (event) => {
           setDraft(event.target.value);
         },
@@ -10895,11 +11380,12 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
         spellCheck: false,
         autoFocus: true
       }
-    ), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "stmt-button" }, t("go")), /* @__PURE__ */ React.createElement(
+    ), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "stmt-button", disabled: isUploading }, t("go")), /* @__PURE__ */ React.createElement(
       "button",
       {
         type: "button",
         className: "stmt-button",
+        disabled: isUploading,
         onClick: () => {
           navigate("");
         }
@@ -10910,36 +11396,132 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
       {
         type: "button",
         className: "stmt-crumb",
+        disabled: isUploading,
         onClick: () => {
           navigate(crumb.path);
         }
       },
       crumb.name
-    )))), /* @__PURE__ */ React.createElement("div", { className: "stmt-dirList", role: "region", "aria-label": t("folderPickerTitle") }, loading ? /* @__PURE__ */ React.createElement("p", { className: "stmt-dirStatus" }, t("loadingFolders")) : null, !loading && error !== void 0 ? /* @__PURE__ */ React.createElement("p", { className: "stmt-dirStatus stmt-dirError", role: "alert" }, t("folderLoadError", { message: error })) : null, !loading && error === void 0 && listing !== void 0 && listing.entries.length === 0 ? /* @__PURE__ */ React.createElement("p", { className: "stmt-dirStatus" }, t("foldersEmpty")) : null, !loading && error === void 0 && listing !== void 0 ? listing.entries.map((entry) => /* @__PURE__ */ React.createElement(
+    )))), listing !== void 0 && /* @__PURE__ */ React.createElement("div", { className: "stmt-toolbar", role: "group", "aria-label": t("folderPickerTitle") }, /* @__PURE__ */ React.createElement(
       "button",
       {
-        key: entry.path,
         type: "button",
-        className: "stmt-dirRow",
+        className: "stmt-button",
+        disabled: !canAct,
         onClick: () => {
-          navigate(entry.path);
-        },
-        title: entry.path
+          setNotice(null);
+          setNaming({ kind: "file" });
+        }
       },
-      /* @__PURE__ */ React.createElement("span", { className: "stmt-dirIcon", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement(FolderGlyph, { size: 15 })),
-      /* @__PURE__ */ React.createElement("span", { className: "stmt-dirName" }, entry.name)
-    )) : null), /* @__PURE__ */ React.createElement("footer", { className: "stmt-modalFooter" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-modalPath", title: listing?.path ?? "" }, listing?.path ?? ""), /* @__PURE__ */ React.createElement("div", { className: "stmt-modalActions" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button", onClick: onCancel }, t("cancel")), /* @__PURE__ */ React.createElement(
+      t("newFile")
+    ), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "stmt-button",
+        disabled: !canAct,
+        onClick: () => {
+          setNotice(null);
+          setNaming({ kind: "directory" });
+        }
+      },
+      t("newFolder")
+    ), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "stmt-button",
+        disabled: !canAct,
+        onClick: () => uploadInputRef.current?.click()
+      },
+      t("uploadFiles")
+    ), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "stmt-button",
+        title: t("uploadFolderHint"),
+        disabled: !canAct,
+        onClick: () => uploadFolderInputRef.current?.click()
+      },
+      t("uploadFolder")
+    ), /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        ref: uploadInputRef,
+        type: "file",
+        multiple: true,
+        hidden: true,
+        "data-testid": "stmt-upload-files",
+        onChange: (event) => handleUploadInput(event, false)
+      }
+    ), /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        ref: uploadFolderInputRef,
+        type: "file",
+        multiple: true,
+        hidden: true,
+        "data-testid": "stmt-upload-folder",
+        onChange: (event) => handleUploadInput(event, true)
+      }
+    )), notice !== null ? /* @__PURE__ */ React.createElement(
+      "p",
+      {
+        className: "stmt-notice " + (notice.tone === "error" ? "stmt-noticeError" : "stmt-noticeSuccess"),
+        role: notice.tone === "error" ? "alert" : "status"
+      },
+      notice.text
+    ) : null, uploading !== null ? /* @__PURE__ */ React.createElement("p", { className: "stmt-uploadStatus", role: "status" }, uploading.current === 0 ? t("preparingFolder", { name: uploading.name }) : t("uploading", {
+      current: String(uploading.current),
+      total: String(uploading.total),
+      name: uploading.name
+    })) : null, /* @__PURE__ */ React.createElement("div", { className: "stmt-dirList", role: "region", "aria-label": t("folderPickerTitle") }, loading ? /* @__PURE__ */ React.createElement("p", { className: "stmt-dirStatus" }, t("loadingFolders")) : null, !loading && error !== void 0 ? /* @__PURE__ */ React.createElement("p", { className: "stmt-dirStatus stmt-dirError", role: "alert" }, t("folderLoadError", { message: error })) : null, !loading && error === void 0 && listing !== void 0 && listing.entries.length === 0 ? /* @__PURE__ */ React.createElement("p", { className: "stmt-dirStatus" }, t("foldersEmpty")) : null, !loading && error === void 0 && listing !== void 0 && listing.truncated ? /* @__PURE__ */ React.createElement("p", { className: "stmt-dirStatus" }, t("truncatedFolder")) : null, !loading && error === void 0 && listing !== void 0 ? listing.entries.map(
+      (entry) => entry.type === "directory" ? /* @__PURE__ */ React.createElement(
+        "button",
+        {
+          key: entry.path,
+          type: "button",
+          className: "stmt-dirRow",
+          disabled: isUploading,
+          onClick: () => {
+            navigate(entry.path);
+          },
+          title: entry.path
+        },
+        /* @__PURE__ */ React.createElement("span", { className: "stmt-dirIcon", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement(FolderGlyph, { size: 15 })),
+        /* @__PURE__ */ React.createElement("span", { className: "stmt-dirName" }, entry.name)
+      ) : /* @__PURE__ */ React.createElement("div", { key: entry.path, className: "stmt-dirRow stmt-dirRowFile", title: entry.path }, /* @__PURE__ */ React.createElement("span", { className: "stmt-dirIcon", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement(FileGlyph, { size: 15 })), /* @__PURE__ */ React.createElement("span", { className: "stmt-dirName" }, entry.name), entry.type === "file" ? /* @__PURE__ */ React.createElement("span", { className: "stmt-dirMeta" }, formatBytes(entry.size)) : null)
+    ) : null), /* @__PURE__ */ React.createElement("footer", { className: "stmt-modalFooter" }, /* @__PURE__ */ React.createElement("span", { className: "stmt-modalPath", title: listing?.path ?? "" }, listing?.path ?? ""), /* @__PURE__ */ React.createElement("div", { className: "stmt-modalActions" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "stmt-button", onClick: onCancel }, t("cancel")), /* @__PURE__ */ React.createElement(
       "button",
       {
         type: "button",
         className: "stmt-button stmt-buttonPrimary",
-        disabled: listing === void 0 || loading || error !== void 0,
+        disabled: listing === void 0 || loading || error !== void 0 || isUploading,
         onClick: () => {
           if (listing !== void 0) onPick(listing.path);
         }
       },
       t("openThisFolder")
-    ))))
+    )))),
+    naming !== null && (0, import_react_dom.createPortal)(
+      /* @__PURE__ */ React.createElement(
+        NameDialog,
+        {
+          key: naming.kind,
+          title: t(naming.kind === "file" ? "newFile" : "newFolder"),
+          label: t(naming.kind === "file" ? "fileNameLabel" : "folderNameLabel"),
+          placeholder: t(naming.kind === "file" ? "fileNamePlaceholder" : "folderNamePlaceholder"),
+          submitLabel: t("create"),
+          t,
+          onClose: () => {
+            setNaming(null);
+          },
+          onSubmit: submitCreate
+        }
+      ),
+      document.body
+    )
   );
 }
 function ConfirmKillAll({ count, t, onCancel, onConfirm }) {
@@ -11121,7 +11703,6 @@ function TerminalWorkspace({ ctx, sessionId, theme, t }) {
     /* @__PURE__ */ React.createElement(
       FolderPicker,
       {
-        ctx,
         initialPath: picker.initialPath,
         t,
         onCancel: () => {
@@ -11157,17 +11738,7 @@ function makePage(ctx) {
     return /* @__PURE__ */ React.createElement(TerminalWorkspace, { key: sessionId, ctx, sessionId, theme, t });
   };
 }
-var inject = [
-  "slots",
-  "locale",
-  "webTerminals",
-  "sidebarRight",
-  "theme",
-  "sessions",
-  "layout",
-  "contextMenus",
-  "uiWorkspace"
-];
+var inject = ["slots", "locale", "webTerminals", "sidebarRight", "theme", "sessions", "layout", "contextMenus"];
 function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { en: en2 }), "system-terminal: dictionaries");
   const t = ctx.locale.bind(NS);

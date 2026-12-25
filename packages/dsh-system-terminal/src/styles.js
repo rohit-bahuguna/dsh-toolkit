@@ -412,6 +412,10 @@ export const CSS = String.raw`
   backdrop-filter: blur(2px);
 }
 
+.stmt-modalBackdropNested {
+  z-index: 1010;
+}
+
 .stmt-modal {
   display: flex;
   flex-direction: column;
@@ -502,6 +506,73 @@ export const CSS = String.raw`
   background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12));
 }
 
+.stmt-crumb:disabled,
+.stmt-pathInput:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.stmt-toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 20px 10px;
+}
+
+.stmt-notice {
+  flex: none;
+  margin: 0 20px 8px;
+  padding: 7px 10px;
+  border-radius: var(--dsw-radius-sm, 6px);
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-l2);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.stmt-noticeError {
+  color: var(--dsw-alias-state-error-primary, #c9302c);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #c9302c) 10%, transparent);
+}
+
+.stmt-noticeSuccess {
+  color: var(--dsw-alias-state-business-primary, #4d6bfe);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 10%, transparent);
+}
+
+.stmt-uploadStatus {
+  flex: none;
+  margin: 0 20px 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.stmt-nameForm {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 20px 16px;
+}
+
+.stmt-fieldLabel {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.stmt-fieldError {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary, #c9302c);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .stmt-dirList {
   display: flex;
   flex: 1;
@@ -532,6 +603,27 @@ export const CSS = String.raw`
 
 .stmt-dirRow:hover {
   background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12));
+}
+
+.stmt-dirRow:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.stmt-dirRowFile {
+  cursor: default;
+}
+
+.stmt-dirRowFile:hover {
+  background: transparent;
+}
+
+.stmt-dirMeta {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .stmt-dirIcon {

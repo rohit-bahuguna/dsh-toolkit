@@ -12,10 +12,10 @@ Open-source plugins, skills and guides for [DeepSeek Harness](https://github.com
 
 ## Contents
 
-| Package                                                         | What it does                                                                                                                                                                     |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`dsh-system-terminal`](packages/dsh-system-terminal/README.md) | A multi-terminal Linux shell page in the left sidebar: a Terminals switcher, folder picker, kill controls and folder-aware launch from the workspace menu and the Files manager. |
-| [`dsh-system-files`](packages/dsh-system-files/README.md)       | A full system file manager in the left sidebar: browse, preview, edit, upload, download, rename and delete files and folders.                                                    |
+| Package                                                         | What it does                                                                                                                                                                                                                 |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`dsh-system-terminal`](packages/dsh-system-terminal/README.md) | A multi-terminal Linux shell page in the left sidebar: a Terminals switcher, folder picker with new file/folder and file/folder upload, kill controls and folder-aware launch from the workspace menu and the Files manager. |
+| [`dsh-system-files`](packages/dsh-system-files/README.md)       | A full system file manager in the left sidebar: browse, preview, edit, upload, download, rename and delete files and folders.                                                                                                |
 
 More DSH plugins, skills and documentation will live in this repository as they are built. Each plugin is published as its own npm package, so you install only what you need.
 
@@ -59,7 +59,7 @@ dsh plugin --profile web add link:packages/dsh-system-files
 These plugins are powerful by design and run with the permissions of the user running DSH:
 
 - **DSH System Files** reads and writes files anywhere that user can reach.
-- **DSH System Terminal** opens a real shell as that user, including whatever that account can do (for example `sudo` or Docker when configured).
+- **DSH System Terminal** opens a real shell as that user, including whatever that account can do (for example `sudo` or Docker when configured); its folder picker can also list, create and upload files and folders on the host.
 
 Both plugins are owner-only: their routes and actions go through the authenticated DSH connection, and neither adds an external network service, telemetry, or a hard-coded credential. See [SECURITY.md](SECURITY.md) for the trust model and reporting process, and read the security section of each package README before installing.
 
@@ -67,7 +67,7 @@ Both plugins are owner-only: their routes and actions go through the authenticat
 
 ```text
 packages/
-  dsh-system-terminal/   Real-shell terminal plugin (host stub + browser client)
+  dsh-system-terminal/   Real-shell terminal plugin (host file routes + browser client)
   dsh-system-files/      System file manager plugin (host routes + browser client)
 site/                    GitHub Pages website (static, no runtime dependencies)
 tests/                   Repository and package metadata tests

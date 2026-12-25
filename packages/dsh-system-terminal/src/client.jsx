@@ -16,11 +16,13 @@ import xtermCss from '@xterm/xterm/css/xterm.css'
 import { CSS } from './styles.js'
 import { TerminalTheme } from './theme.js'
 import { shellQuote } from './shell-quote.js'
+import { entryNameProblem, folderUploadPart, numberedName } from './picker-helpers.js'
 
-const { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } = React
+const { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } = React
 
 const PANEL_ID = 'system-terminal'
 const NS = 'systemTerminal'
+const API_ROOT = 'api/system-terminal'
 const SESSION_STORAGE_KEY = 'system-terminal:last-session'
 const TERMINALS_PREFIX = 'system-terminal:terminals:'
 const ACTIVE_PREFIX = 'system-terminal:active:'
@@ -79,8 +81,33 @@ const en = {
   home: 'Home',
   openThisFolder: 'Open in this folder',
   loadingFolders: 'Loading folders…',
-  foldersEmpty: 'No subfolders here.',
-  folderLoadError: 'Could not list this folder: {message}'
+  foldersEmpty: 'This folder is empty.',
+  folderLoadError: 'Could not list this folder: {message}',
+  truncatedFolder: 'More items exist in this folder than can be shown here.',
+  newFile: 'New file',
+  newFolder: 'New folder',
+  uploadFiles: 'Upload files',
+  uploadFolder: 'Upload folder',
+  uploadFolderHint: 'Upload folder (empty subfolders are skipped)',
+  fileNameLabel: 'File name',
+  folderNameLabel: 'Folder name',
+  fileNamePlaceholder: 'untitled.txt',
+  folderNamePlaceholder: 'New folder',
+  create: 'Create',
+  nameRequired: 'Enter a name.',
+  nameInvalid: 'Use a single name without slashes or control characters.',
+  createdFile: 'Created {name}',
+  createdFolder: 'Created folder {name}',
+  uploading: 'Uploading {current} of {total}: {name}',
+  uploadDoneOne: 'Uploaded 1 item.',
+  uploadDoneMany: 'Uploaded {count} items.',
+  uploadFailed: 'Upload failed: {message}',
+  uploadPartial: 'Uploaded {uploaded} of {total}; {failed} failed: {names}',
+  uploadFolderEmpty: 'No files were found in that folder.',
+  uploadInvalidPath: 'The browser did not report a folder path for {name}.',
+  uploadTooLong: 'No available name was found for the uploaded folder.',
+  uploadFailedFolder: 'Could not create the uploaded folder: {message}',
+  preparingFolder: 'Preparing folder {name}…'
 }
 
 /** Last non-empty Session seen on screen, so the Terminal page keeps its chat owner. */
@@ -277,6 +304,74 @@ function loadWorkspace(ctx, sessionId) {
   return { entries, activeId }
 }
 
+function routeUrl(suffix, query) {
+  const url = new URL(`${API_ROOT}/${suffix}`, document.baseURI)
+  if (query !== undefined) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null) url.searchParams.set(key, String(value))
+    }
+  }
+  return url
+}
+
+function parseJsonResponse(response, text) {
+  let payload
+  if (text.length > 0) {
+    try {
+      payload = JSON.parse(text)
+    } catch {
+      /* non-JSON failures use the raw status below */
+    }
+  }
+  if (!response.ok || payload?.ok !== true) {
+    const message = payload?.error?.message ?? (text.trim() || `Request failed (${response.status}).`)
+    const error = new Error(message)
+    error.code = payload?.error?.code
+    error.status = response.status
+    throw error
+  }
+  return payload
+}
+
+async function jsonRequest(suffix, { method = 'GET', query, body, signal } = {}) {
+  const response = await fetch(routeUrl(suffix, query), {
+    method,
+    headers: {
+      accept: 'application/json',
+      ...(body === undefined ? {} : { 'content-type': 'application/json' })
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin',
+    signal
+  })
+  return parseJsonResponse(response, await response.text())
+}
+
+async function uploadFileTo(directory, file, { relative, signal } = {}) {
+  const query = relative === undefined ? { path: directory, name: file.name } : { path: directory, relative }
+  const response = await fetch(routeUrl('upload', query), {
+    method: 'POST',
+    headers: { accept: 'application/json', 'content-type': 'application/octet-stream' },
+    body: file,
+    credentials: 'same-origin',
+    signal
+  })
+  return parseJsonResponse(response, await response.text())
+}
+
+function formatBytes(bytes) {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '—'
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1024
+  let index = 0
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024
+    index += 1
+  }
+  return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${units[index]}`
+}
+
 function TerminalGlyph({ size = 16 }) {
   return (
     <svg
@@ -362,6 +457,25 @@ function FolderGlyph({ size = 16 }) {
       aria-hidden="true"
     >
       <path d="M1.8 4.2c0-.5.4-.9.9-.9h3.1l1.3 1.4h5.2c.5 0 .9.4.9.9v5.9c0 .5-.4.9-.9.9H2.7c-.5 0-.9-.4-.9-.9V4.2Z" />
+    </svg>
+  )
+}
+
+function FileGlyph({ size = 15 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 1.8h5l3 3v9.4H4V1.8Z" />
+      <path d="M9 1.8v3h3" />
     </svg>
   )
 }
@@ -717,12 +831,148 @@ function TerminalPane({ ctx, sessionId, entry, active, theme, t, onKill, onNew, 
   )
 }
 
-function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
+function NameDialog({ title, label, placeholder, initialValue = '', submitLabel, onClose, onSubmit, t }) {
+  const inputId = useId()
+  const formId = useId()
+  const [value, setValue] = useState(initialValue)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(undefined)
+  const [touched, setTouched] = useState(false)
+  const problem = entryNameProblem(value)
+  const validation = problem === null ? undefined : t(problem === 'required' ? 'nameRequired' : 'nameInvalid')
+  const validationId = inputId + '-validation'
+  const errorId = inputId + '-error'
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== 'Escape' || busy) return
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [busy, onClose])
+
+  async function submit(event) {
+    event.preventDefault()
+    setTouched(true)
+    if (problem !== null || busy) return
+    setBusy(true)
+    setError(undefined)
+    try {
+      await onSubmit(value)
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : String(submitError))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function close() {
+    if (!busy) onClose()
+  }
+
+  const describedBy =
+    [touched && validation !== undefined ? validationId : null, error !== undefined ? errorId : null]
+      .filter(Boolean)
+      .join(' ') || undefined
+
+  return createPortal(
+    <div
+      className="stmt-modalBackdrop stmt-modalBackdropNested"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) close()
+      }}
+    >
+      <div className="stmt-modal stmt-modalNarrow" role="dialog" aria-modal="true" aria-label={title}>
+        <header className="stmt-modalHeader">
+          <h2 className="stmt-modalTitle">{title}</h2>
+          <button
+            type="button"
+            className="stmt-iconButton"
+            aria-label={t('close')}
+            title={t('close')}
+            onClick={close}
+            disabled={busy}
+          >
+            <CloseGlyph />
+          </button>
+        </header>
+        <form id={formId} className="stmt-nameForm" onSubmit={submit} noValidate>
+          <label className="stmt-fieldLabel" htmlFor={inputId}>
+            {label}
+          </label>
+          <input
+            id={inputId}
+            className="stmt-pathInput"
+            value={value}
+            placeholder={placeholder}
+            onChange={(event) => {
+              setValue(event.currentTarget.value)
+              if (error !== undefined) setError(undefined)
+            }}
+            onBlur={() => {
+              setTouched(true)
+            }}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            autoFocus
+            disabled={busy}
+            aria-invalid={touched && validation !== undefined ? 'true' : undefined}
+            aria-describedby={describedBy}
+          />
+          {touched && validation !== undefined ? (
+            <p id={validationId} className="stmt-fieldError" role="alert">
+              {validation}
+            </p>
+          ) : null}
+          {error !== undefined ? (
+            <p id={errorId} className="stmt-fieldError" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </form>
+        <footer className="stmt-modalFooter">
+          <span className="stmt-modalPath" />
+          <div className="stmt-modalActions">
+            <button type="button" className="stmt-button" onClick={close} disabled={busy}>
+              {t('cancel')}
+            </button>
+            <button
+              type="submit"
+              form={formId}
+              className="stmt-button stmt-buttonPrimary"
+              disabled={busy || (touched && validation !== undefined)}
+            >
+              {submitLabel}
+            </button>
+          </div>
+        </footer>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+function FolderPicker({ initialPath, t, onCancel, onPick }) {
   const [request, setRequest] = useState({ path: initialPath || '', nonce: 0 })
   const [draft, setDraft] = useState(initialPath || '')
   const [listing, setListing] = useState(undefined)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(undefined)
+  const [naming, setNaming] = useState(null)
+  const [notice, setNotice] = useState(null)
+  const [uploading, setUploading] = useState(null)
+  const uploadInputRef = useRef(null)
+  const uploadFolderInputRef = useRef(null)
+  const uploadAbortRef = useRef(null)
+  const noticeSeqRef = useRef(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -731,7 +981,7 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
     setListing(undefined)
     const path = request.path === '' ? undefined : request.path
     Promise.resolve()
-      .then(() => ctx.uiWorkspace.listDirectory(path, controller.signal))
+      .then(() => jsonRequest('list', { query: { path }, signal: controller.signal }))
       .then((result) => {
         if (controller.signal.aborted) return
         setListing(result)
@@ -746,9 +996,20 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
     return () => {
       controller.abort()
     }
-  }, [ctx, request])
+  }, [request])
 
   useEffect(() => {
+    uploadFolderInputRef.current?.setAttribute('webkitdirectory', '')
+  }, [listing])
+
+  useEffect(() => {
+    return () => {
+      uploadAbortRef.current?.abort()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (naming !== null) return undefined
     const onKey = (event) => {
       if (event.key !== 'Escape') return
       event.preventDefault()
@@ -758,16 +1019,177 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
     return () => {
       window.removeEventListener('keydown', onKey)
     }
-  }, [onCancel])
+  }, [naming, onCancel])
+
+  function setNoticeMessage(text, tone = 'success') {
+    noticeSeqRef.current += 1
+    setNotice({ id: noticeSeqRef.current, text, tone })
+  }
 
   function navigate(path) {
     setDraft(path)
+    setNotice(null)
+    setRequest((previous) => ({ path, nonce: previous.nonce + 1 }))
+  }
+
+  function reload(path) {
+    if (path === '') return
     setRequest((previous) => ({ path, nonce: previous.nonce + 1 }))
   }
 
   function submit(event) {
     event.preventDefault()
+    if (uploading !== null) return
     navigate(draft.trim())
+  }
+
+  const isUploading = uploading !== null
+  const canAct = listing !== undefined && !loading && error === undefined && !isUploading
+
+  async function submitCreate(name) {
+    if (listing === undefined || naming === null) return
+    const kind = naming.kind
+    const directory = listing.path
+    const result = await jsonRequest('create', {
+      method: 'POST',
+      body: { dir: directory, name, type: kind }
+    })
+    setNaming(null)
+    setNotice(null)
+    setNoticeMessage(t(kind === 'file' ? 'createdFile' : 'createdFolder', { name: result.name }))
+    reload(directory)
+  }
+
+  function reportUploadResult(uploaded, total, failures) {
+    if (failures.length === 0) {
+      setNoticeMessage(uploaded === 1 ? t('uploadDoneOne') : t('uploadDoneMany', { count: String(uploaded) }))
+      return
+    }
+    if (total === 1 && failures.length === 1) {
+      setNoticeMessage(t('uploadFailed', { message: failures[0].message }), 'error')
+      return
+    }
+    const names =
+      failures
+        .slice(0, 4)
+        .map((item) => item.name)
+        .join(', ') + (failures.length > 4 ? '…' : '')
+    setNoticeMessage(
+      t('uploadPartial', {
+        uploaded: String(uploaded),
+        total: String(total),
+        failed: String(failures.length),
+        names
+      }),
+      'error'
+    )
+  }
+
+  async function uploadFiles(files, folderUpload) {
+    if (listing === undefined || isUploading || files.length === 0) return
+    const directory = listing.path
+    setNotice(null)
+    const controller = new AbortController()
+    uploadAbortRef.current = controller
+    let uploaded = 0
+    const failures = []
+    try {
+      if (!folderUpload) {
+        for (let index = 0; index < files.length; index += 1) {
+          if (controller.signal.aborted) break
+          const file = files[index]
+          setUploading({ current: index + 1, total: files.length, name: file.name })
+          try {
+            await uploadFileTo(directory, file, { signal: controller.signal })
+            uploaded += 1
+          } catch (uploadError) {
+            if (controller.signal.aborted || uploadError?.name === 'AbortError') break
+            failures.push({
+              name: file.name,
+              message: uploadError instanceof Error ? uploadError.message : String(uploadError)
+            })
+          }
+        }
+      } else {
+        const entries = []
+        for (const file of files) {
+          const part = folderUploadPart(file.webkitRelativePath)
+          if (part === null) {
+            failures.push({
+              name: file.name,
+              message: t('uploadInvalidPath', { name: file.name })
+            })
+            continue
+          }
+          entries.push({ file, part })
+        }
+        const top = entries[0]?.part.folder
+        if (entries.length === 0) {
+          setNoticeMessage(failures.length > 0 ? failures[0].message : t('uploadFolderEmpty'), 'error')
+          return
+        }
+        setUploading({ current: 0, total: entries.length, name: top })
+        let folder
+        for (let index = 0; index < 1000; index += 1) {
+          const candidate = numberedName(top, index)
+          try {
+            folder = await jsonRequest('create', {
+              method: 'POST',
+              body: { dir: directory, name: candidate, type: 'directory' },
+              signal: controller.signal
+            })
+            break
+          } catch (createError) {
+            if (createError?.code === 'already-exists') continue
+            throw createError
+          }
+        }
+        if (folder === undefined) throw new Error(t('uploadTooLong'))
+        for (let index = 0; index < entries.length; index += 1) {
+          if (controller.signal.aborted) break
+          const { file, part } = entries[index]
+          setUploading({
+            current: index + 1,
+            total: entries.length,
+            name: part.folder + '/' + part.relative
+          })
+          try {
+            await uploadFileTo(folder.path, file, { relative: part.relative, signal: controller.signal })
+            uploaded += 1
+          } catch (uploadError) {
+            if (controller.signal.aborted || uploadError?.name === 'AbortError') break
+            failures.push({
+              name: part.folder + '/' + part.relative,
+              message: uploadError instanceof Error ? uploadError.message : String(uploadError)
+            })
+          }
+        }
+      }
+    } catch (uploadError) {
+      if (!controller.signal.aborted) {
+        failures.push({
+          name: folderUpload ? entriesTop(files) : (files[0]?.name ?? ''),
+          message: uploadError instanceof Error ? uploadError.message : String(uploadError)
+        })
+      }
+    } finally {
+      if (uploadAbortRef.current === controller) uploadAbortRef.current = null
+      setUploading(null)
+    }
+    if (controller.signal.aborted) return
+    reload(directory)
+    reportUploadResult(uploaded, files.length, failures)
+  }
+
+  function entriesTop(files) {
+    const first = folderUploadPart(files[0]?.webkitRelativePath)
+    return first === null || first === undefined ? (files[0]?.name ?? '') : first.folder
+  }
+
+  function handleUploadInput(event, folderUpload) {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    void uploadFiles(files, folderUpload)
   }
 
   return (
@@ -799,6 +1221,7 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
             id="stmt-folder-path"
             className="stmt-pathInput"
             value={draft}
+            disabled={isUploading}
             onChange={(event) => {
               setDraft(event.target.value)
             }}
@@ -807,12 +1230,13 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
             spellCheck={false}
             autoFocus
           />
-          <button type="submit" className="stmt-button">
+          <button type="submit" className="stmt-button" disabled={isUploading}>
             {t('go')}
           </button>
           <button
             type="button"
             className="stmt-button"
+            disabled={isUploading}
             onClick={() => {
               navigate('')
             }}
@@ -832,6 +1256,7 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
                 <button
                   type="button"
                   className="stmt-crumb"
+                  disabled={isUploading}
                   onClick={() => {
                     navigate(crumb.path)
                   }}
@@ -842,6 +1267,84 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
             ))}
           </nav>
         )}
+        {listing !== undefined && (
+          <div className="stmt-toolbar" role="group" aria-label={t('folderPickerTitle')}>
+            <button
+              type="button"
+              className="stmt-button"
+              disabled={!canAct}
+              onClick={() => {
+                setNotice(null)
+                setNaming({ kind: 'file' })
+              }}
+            >
+              {t('newFile')}
+            </button>
+            <button
+              type="button"
+              className="stmt-button"
+              disabled={!canAct}
+              onClick={() => {
+                setNotice(null)
+                setNaming({ kind: 'directory' })
+              }}
+            >
+              {t('newFolder')}
+            </button>
+            <button
+              type="button"
+              className="stmt-button"
+              disabled={!canAct}
+              onClick={() => uploadInputRef.current?.click()}
+            >
+              {t('uploadFiles')}
+            </button>
+            <button
+              type="button"
+              className="stmt-button"
+              title={t('uploadFolderHint')}
+              disabled={!canAct}
+              onClick={() => uploadFolderInputRef.current?.click()}
+            >
+              {t('uploadFolder')}
+            </button>
+            <input
+              ref={uploadInputRef}
+              type="file"
+              multiple
+              hidden
+              data-testid="stmt-upload-files"
+              onChange={(event) => handleUploadInput(event, false)}
+            />
+            <input
+              ref={uploadFolderInputRef}
+              type="file"
+              multiple
+              hidden
+              data-testid="stmt-upload-folder"
+              onChange={(event) => handleUploadInput(event, true)}
+            />
+          </div>
+        )}
+        {notice !== null ? (
+          <p
+            className={'stmt-notice ' + (notice.tone === 'error' ? 'stmt-noticeError' : 'stmt-noticeSuccess')}
+            role={notice.tone === 'error' ? 'alert' : 'status'}
+          >
+            {notice.text}
+          </p>
+        ) : null}
+        {uploading !== null ? (
+          <p className="stmt-uploadStatus" role="status">
+            {uploading.current === 0
+              ? t('preparingFolder', { name: uploading.name })
+              : t('uploading', {
+                  current: String(uploading.current),
+                  total: String(uploading.total),
+                  name: uploading.name
+                })}
+          </p>
+        ) : null}
         <div className="stmt-dirList" role="region" aria-label={t('folderPickerTitle')}>
           {loading ? <p className="stmt-dirStatus">{t('loadingFolders')}</p> : null}
           {!loading && error !== undefined ? (
@@ -852,23 +1355,37 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
           {!loading && error === undefined && listing !== undefined && listing.entries.length === 0 ? (
             <p className="stmt-dirStatus">{t('foldersEmpty')}</p>
           ) : null}
+          {!loading && error === undefined && listing !== undefined && listing.truncated ? (
+            <p className="stmt-dirStatus">{t('truncatedFolder')}</p>
+          ) : null}
           {!loading && error === undefined && listing !== undefined
-            ? listing.entries.map((entry) => (
-                <button
-                  key={entry.path}
-                  type="button"
-                  className="stmt-dirRow"
-                  onClick={() => {
-                    navigate(entry.path)
-                  }}
-                  title={entry.path}
-                >
-                  <span className="stmt-dirIcon" aria-hidden="true">
-                    <FolderGlyph size={15} />
-                  </span>
-                  <span className="stmt-dirName">{entry.name}</span>
-                </button>
-              ))
+            ? listing.entries.map((entry) =>
+                entry.type === 'directory' ? (
+                  <button
+                    key={entry.path}
+                    type="button"
+                    className="stmt-dirRow"
+                    disabled={isUploading}
+                    onClick={() => {
+                      navigate(entry.path)
+                    }}
+                    title={entry.path}
+                  >
+                    <span className="stmt-dirIcon" aria-hidden="true">
+                      <FolderGlyph size={15} />
+                    </span>
+                    <span className="stmt-dirName">{entry.name}</span>
+                  </button>
+                ) : (
+                  <div key={entry.path} className="stmt-dirRow stmt-dirRowFile" title={entry.path}>
+                    <span className="stmt-dirIcon" aria-hidden="true">
+                      <FileGlyph size={15} />
+                    </span>
+                    <span className="stmt-dirName">{entry.name}</span>
+                    {entry.type === 'file' ? <span className="stmt-dirMeta">{formatBytes(entry.size)}</span> : null}
+                  </div>
+                )
+              )
             : null}
         </div>
         <footer className="stmt-modalFooter">
@@ -882,7 +1399,7 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
             <button
               type="button"
               className="stmt-button stmt-buttonPrimary"
-              disabled={listing === undefined || loading || error !== undefined}
+              disabled={listing === undefined || loading || error !== undefined || isUploading}
               onClick={() => {
                 if (listing !== undefined) onPick(listing.path)
               }}
@@ -892,6 +1409,22 @@ function FolderPicker({ ctx, initialPath, t, onCancel, onPick }) {
           </div>
         </footer>
       </div>
+      {naming !== null &&
+        createPortal(
+          <NameDialog
+            key={naming.kind}
+            title={t(naming.kind === 'file' ? 'newFile' : 'newFolder')}
+            label={t(naming.kind === 'file' ? 'fileNameLabel' : 'folderNameLabel')}
+            placeholder={t(naming.kind === 'file' ? 'fileNamePlaceholder' : 'folderNamePlaceholder')}
+            submitLabel={t('create')}
+            t={t}
+            onClose={() => {
+              setNaming(null)
+            }}
+            onSubmit={submitCreate}
+          />,
+          document.body
+        )}
     </div>
   )
 }
@@ -1154,7 +1687,6 @@ function TerminalWorkspace({ ctx, sessionId, theme, t }) {
       {picker !== null &&
         createPortal(
           <FolderPicker
-            ctx={ctx}
             initialPath={picker.initialPath}
             t={t}
             onCancel={() => {
@@ -1213,17 +1745,7 @@ function makePage(ctx) {
   }
 }
 
-export const inject = [
-  'slots',
-  'locale',
-  'webTerminals',
-  'sidebarRight',
-  'theme',
-  'sessions',
-  'layout',
-  'contextMenus',
-  'uiWorkspace'
-]
+export const inject = ['slots', 'locale', 'webTerminals', 'sidebarRight', 'theme', 'sessions', 'layout', 'contextMenus']
 
 export function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { en }), 'system-terminal: dictionaries')

@@ -13,8 +13,8 @@ Include affected package and version, DSH version, the impact and, if possible, 
 DSH Toolkit plugins run inside a DeepSeek Harness profile with the permissions of the OS user that launched DSH.
 
 - **DSH System Files** exposes an owner-only file API and a browser panel. By design it can read, write, upload, download, rename and delete anything the DSH user can reach on the host filesystem. It does not restrict paths to a workspace.
-- **DSH System Terminal** opens a real interactive shell as the DSH user. It uses the built-in DSH terminal controller and is owner-only. The shell inherits that user's tools and privileges, including sudo or Docker when the account has them.
-- Neither package adds an unauthenticated listener, proxies requests to third parties, sends telemetry, or stores credentials. The Files routes are registered on the authenticated owner-only connection fetch channel. The terminal uses the authenticated browser-to-host Remote connection.
+- **DSH System Terminal** opens a real interactive shell as the DSH user. It uses the built-in DSH terminal controller and is owner-only. The shell inherits that user's tools and privileges, including sudo or Docker when the account has them. Its folder picker can also list, create and upload files and folders anywhere that user can reach through owner-only routes on DSH's authenticated connection fetch channel.
+- Neither package adds an unauthenticated listener, proxies requests to third parties, sends telemetry, or stores credentials. The Files routes and the Terminal file-action routes are registered on the authenticated owner-only connection fetch channel. The terminal uses the authenticated browser-to-host Remote connection.
 - Plugin bundles are built from the source in this repository; published tarballs contain the built `client.js` artifacts so no build script runs on install.
 
 ### Recommendations

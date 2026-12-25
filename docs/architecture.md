@@ -26,9 +26,21 @@ The plugin does not spawn processes itself. It reuses DSH's built-in user-termin
 
 - `src/client.jsx` registers the `main` panel and `sidebar.panellist` entry, renders xterm with the app theme, and exposes the workspace-target context menu item through `contextMenus`.
 - Each chat Session owns a list of terminal occurrences in browser storage: `system-terminal:terminals:<sessionId>` holds `{ id, title, folder, applied }` entries and `system-terminal:active:<sessionId>` holds the selected id. Every entry is an independent `TerminalView` created through `ctx.webTerminals`; an inactive row unmounts its xterm view while the Host shell keeps running. The folder of a new entry is applied once, when its shell becomes writable, with `cd -- '<shell-quoted path>'`; the `applied` flag prevents the command from repeating on reload or reconnect. Legacy single-terminal generation/target keys are migrated into the first list row.
-- The folder chooser lists directories through `ctx.uiWorkspace.listDirectory` (the workspace directory service), so it adds no Host endpoint.
-- `src/shell-quote.js` isolates POSIX single-quote escaping so it can be unit tested.
+- The folder chooser lists folders and files, creates empty files/folders and uploads files or folder trees through owner-only routes on DSH's authenticated connection fetch channel (`src/host.js`, mounted by `index.js`): `GET /api/system-terminal/list`, `POST /api/system-terminal/create` and `POST /api/system-terminal/upload` (streaming, max 1 GiB per file, numbered names for collisions, nested paths for folder uploads). It no longer uses `ctx.uiWorkspace.listDirectory`.
+- `src/shell-quote.js` isolates POSIX single-quote escaping; `src/picker-helpers.js` isolates picker name/folder-upload helpers and `src/host-paths.js` isolates host path validation so they can be unit tested.
 - The Files plugin integration is an optional browser bridge: the Terminal plugin publishes `window.__dshToolkitSystemTerminal.openAt(path)` and dispatches `dsh-toolkit:terminal-available` / `dsh-toolkit:terminal-unavailable`; the Files plugin shows its terminal button only while that bridge exists and calls it to append a terminal. A legacy `system-terminal:open-at` event listener remains so an older Files plugin copy keeps working.
+
+### Terminal file-action routes
+
+The Host half of the Terminal bundle registers these routes on DSH's owner-only connection fetch channel:
+
+| Route                         | Method | Purpose                                                                 |
+| ----------------------------- | ------ | ----------------------------------------------------------------------- |
+| `/api/system-terminal/list`   | GET    | List folders and files in a directory (capped at 2,000)                 |
+| `/api/system-terminal/create` | POST   | Create an empty file or a folder (exclusive creation)                   |
+| `/api/system-terminal/upload` | POST   | Stream a file, or a relative file path inside a folder tree (max 1 GiB) |
+
+All filesystem work uses Node built-ins with the Harness process user's permissions. Uploads validate every relative path segment, reject traversal and never overwrite an existing file.
 
 ## DSH System Files
 
@@ -59,5 +71,5 @@ The Files plugin's terminal button calls the optional Terminal bridge described 
 ## Trust boundaries
 
 - Both plugins are owner-only and rely on DSH's authenticated browser connection. Neither opens a network listener or sends telemetry.
-- The Files plugin intentionally exposes the host filesystem; the Terminal plugin intentionally exposes a real shell. Both run with the host user's privileges and are documented as such in `SECURITY.md`.
+- The Files plugin intentionally exposes the host filesystem; the Terminal plugin intentionally exposes a real shell and folder-picker file actions. Both run with the host user's privileges and are documented as such in `SECURITY.md`.
 - Browser code must not import Node built-ins; host code must not trust browser-supplied paths for authorization decisions (authorization is the owner-only connection itself, and path validation is aimed at input correctness, not privilege separation).
