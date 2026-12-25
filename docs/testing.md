@@ -38,11 +38,13 @@ The final 0.1.0 tarballs (`npm pack`) were installed into a clean isolated DSH W
 
 The 0.2.0 terminal tarball was installed the same way and passed the multi-terminal UI **25/25**, core regression **18/18**, and legacy migration **7/7** suites.
 
-The unreleased 0.3.0 terminal tarball was installed into a fresh isolated preview profile with the 0.1.0 Files tarball and passed the multi-terminal UI **25/25**, core regression **18/18**, legacy migration **7/7**, bridge **4/4**, and folder picker file actions **17/17** suites.
+The 0.3.0 terminal tarball was installed into a fresh isolated preview profile with the 0.1.0 Files tarball and passed the multi-terminal UI **25/25**, core regression **18/18**, legacy migration **7/7**, bridge **4/4**, and folder picker file actions **17/17** suites.
 
-The unreleased 0.1.1 Files tarball was then packed with the 0.3.0 Terminal tarball into another fresh isolated preview profile and passed the preview layout suite **8/8**.
+The 0.1.1 Files tarball was then packed with the 0.3.0 Terminal tarball into another fresh isolated preview profile and passed the preview layout suite **8/8**.
 
 The same 0.2.0 suites were then run with the packages installed from the public npm registry (`dsh plugin --profile web add dsh-system-files@0.1.0` and `dsh-system-terminal@0.2.0`) into another clean isolated profile: multi-terminal UI **25/25**, core regression **18/18**, and legacy migration **7/7** all passed.
+
+The released packages were installed from the public npm registry (`dsh plugin --profile web add dsh-system-terminal@0.3.0 dsh-system-files@0.1.1`) into a clean isolated profile and passed: folder picker file actions **17/17**, multi-terminal UI **25/25**, core regression **18/18**, legacy migration **7/7**, Files bridge **4/4**, and preview layout **8/8**.
 
 ## Reproducing browser checks
 

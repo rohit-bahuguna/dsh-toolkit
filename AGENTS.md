@@ -6,14 +6,14 @@ Read this before changing anything in this repository. It is the working agreeme
 
 - Worktree: `/home/developer/dsh-toolkit` (public GitHub `rohit-bahuguna/dsh-toolkit`, MIT, default branch `main`).
 - Packages and public npm names:
-  - `packages/dsh-system-terminal` → **`dsh-system-terminal`** (latest released: **0.2.0**)
-  - `packages/dsh-system-files` → **`dsh-system-files`** (latest released: **0.1.0**)
+  - `packages/dsh-system-terminal` → **`dsh-system-terminal`** (latest released: **0.3.0**)
+  - `packages/dsh-system-files` → **`dsh-system-files`** (latest released: **0.1.1**)
 - The live Harness Web profile (`/home/developer/.dsh/profiles/web`) depends on the **npm** packages, not local links. Do not edit files under `~/.dsh/profiles/web/node_modules/`.
 - GitHub Pages site: `site/` → https://rohit-bahuguna.github.io/dsh-toolkit/ (deployed by `.github/workflows/pages.yml`).
 - Local E2E harness on this VPS: `/home/developer/Networking/system-terminal-test/`
   - `home/` — fixture credentials, sessions and workspace data for test instances (never use it as the live profile).
   - `workspace/` — dedicated test folder; destructive/file tests may only write here or under `/tmp/dsh-toolkit-*`.
-  - `tooling/` — Playwright scripts (e.g. `multiterm-e2e.mjs`, `mt-core-e2e.mjs`, `mt-migration-e2e.mjs`) and `playwright-core`.
+  - `tooling/` — Playwright scripts (e.g. `multiterm-e2e.mjs`, `mt-core-e2e.mjs`, `mt-migration-e2e.mjs`, `terminal-files-e2e.mjs`, `files-preview-e2e.mjs`) and `playwright-core`.
   - `evidence/` — test results and storage state; `mt-storage-state.json` is a test-only login cookie. Never commit cookies or copy them into the repo.
   - Test instances bind `127.0.0.1:9199`. The live Harness is on `127.0.0.1:9118` (systemd `dsh-web.service`); never point tests at it.
 - The user runs the same two plugins in the live Harness from npm. Testing must happen in an isolated Harness instance first.

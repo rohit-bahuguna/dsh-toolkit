@@ -81,6 +81,12 @@ pnpm --filter dsh-system-files test
 
 Pure path helpers are in `src/paths.js`. See [docs/architecture.md](../../docs/architecture.md) and [docs/testing.md](../../docs/testing.md).
 
+## Verification
+
+Verified in an isolated DSH `0.2.2-rc.5` Web profile on Linux with Playwright and headless Chromium:
+
+- Preview layout **8/8** on the published `0.1.1` package installed from npm: compact one-line metadata header on image and text previews, all metadata visible, image and text content filling ~83% of the dialog, tall editor in edit mode, footer actions intact, narrow 480px viewport usable, no console errors.
+
 ## License
 
 MIT © Rohit Bahuguna.
