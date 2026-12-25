@@ -89,7 +89,7 @@ pnpm format      # Prettier
 pnpm verify      # lint, format check, tests, build, artifact and pack checks
 ```
 
-`client.js` files are generated from `src/` and committed deliberately: DSH loads the built file directly. CI fails if a committed bundle is out of date. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture.md](docs/architecture.md).
+`client.js` files are generated from `src/` and committed deliberately: DSH loads the built file directly. CI fails if a committed bundle is out of date. See [CONTRIBUTING.md](CONTRIBUTING.md), the agent workflow in [AGENTS.md](AGENTS.md), the human overview in [docs/development-workflow.md](docs/development-workflow.md), and [docs/architecture.md](docs/architecture.md).
 
 ## License
 

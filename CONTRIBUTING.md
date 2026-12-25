@@ -38,6 +38,10 @@ Each plugin package follows the DSH bundle layout:
 4. Update the root README, the website `site/index.html` and `CHANGELOG.md`.
 5. If the package adds host routes, authenticate them through the owner-only DSH connection channel and never widen CORS on sensitive routes.
 
+## Release and test workflow
+
+Changes are tested in an isolated DeepSeek Harness instance before they are published to npm. See [AGENTS.md](AGENTS.md) for the complete agent workflow and [docs/development-workflow.md](docs/development-workflow.md) for the human overview.
+
 ## Code style
 
 - TypeScript is not required; plain ESM JavaScript and JSX are used with ESLint's recommended rules and Prettier (single quotes, no semicolons, width 120).
