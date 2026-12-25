@@ -271,6 +271,14 @@ code {
   }
 }
 
+.hero > *,
+.plugin-grid > *,
+.security-grid > *,
+.two-col > *,
+.step-body {
+  min-width: 0;
+}
+
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
@@ -457,6 +465,7 @@ code {
   margin-bottom: 0;
   color: var(--text-tertiary);
   font-size: 0.8rem;
+  overflow-wrap: anywhere;
 }
 
 .package-name code {
@@ -511,8 +520,13 @@ code {
 
 .steps {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
   max-width: 760px;
+}
+
+.step {
+  min-width: 0;
 }
 
 .step {
@@ -688,7 +702,7 @@ code {
   .plugin-grid,
   .security-grid,
   .two-col {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .two-col {

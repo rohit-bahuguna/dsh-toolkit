@@ -2,14 +2,7 @@
 ;(() => {
   const root = document.documentElement
   const toggle = document.getElementById('theme-toggle')
-  const stored = (() => {
-    try {
-      return localStorage.getItem('dsh-toolkit-theme')
-    } catch {
-      return null
-    }
-  })()
-
+  const THEME_KEY = 'dsh-toolkit-theme'
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
 
   function effectiveTheme() {
@@ -18,14 +11,18 @@
     return systemDark.matches ? 'dark' : 'light'
   }
 
-  function applyStoredTheme() {
-    if (stored === 'light' || stored === 'dark') root.setAttribute('data-theme', stored)
-    else root.removeAttribute('data-theme')
-    if (toggle !== null) {
-      const next = effectiveTheme() === 'dark' ? 'light' : 'dark'
-      toggle.setAttribute('aria-label', 'Switch to ' + next + ' colour scheme')
-      toggle.title = 'Switch to ' + next + ' colour scheme'
-    }
+  function updateToggleLabel() {
+    if (toggle === null) return
+    const next = effectiveTheme() === 'dark' ? 'light' : 'dark'
+    toggle.setAttribute('aria-label', 'Switch to ' + next + ' colour scheme')
+    toggle.title = 'Switch to ' + next + ' colour scheme'
+  }
+
+  try {
+    const saved = localStorage.getItem(THEME_KEY)
+    if (saved === 'light' || saved === 'dark') root.setAttribute('data-theme', saved)
+  } catch {
+    /* storage disabled: keep following the system scheme */
   }
 
   if (toggle !== null) {
@@ -33,16 +30,16 @@
       const next = effectiveTheme() === 'dark' ? 'light' : 'dark'
       root.setAttribute('data-theme', next)
       try {
-        localStorage.setItem('dsh-toolkit-theme', next)
+        localStorage.setItem(THEME_KEY, next)
       } catch {
         /* storage disabled: the choice still applies to this page */
       }
-      applyStoredTheme()
+      updateToggleLabel()
     })
   }
 
-  systemDark.addEventListener('change', applyStoredTheme)
-  applyStoredTheme()
+  systemDark.addEventListener('change', updateToggleLabel)
+  updateToggleLabel()
 
   async function copyText(text) {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
