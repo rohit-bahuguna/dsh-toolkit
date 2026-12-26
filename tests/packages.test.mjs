@@ -16,7 +16,8 @@ const requiredArtifacts = [
   'cordis.patch.yml',
   'icon.svg'
 ]
-const forbiddenText = ['/home/developer', '@local/', 'rohitbahuguna.online']
+const forbiddenText = ['@local/']
+const forbiddenPatterns = [/\/home\/(?!user\b)/, /\/Users\//, /127\.0\.0\.1:\d+/, /\.service\b/, /\bVPS\b/]
 
 function walk(directory, files = []) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -76,6 +77,7 @@ for (const name of names) {
       if (file.includes('.client.body.')) continue
       const content = readFileSync(file, 'utf8')
       for (const text of forbiddenText) assert.ok(!content.includes(text), file + ' contains ' + text)
+      for (const pattern of forbiddenPatterns) assert.ok(!pattern.test(content), file + ' matches ' + pattern)
     }
   })
 }
@@ -93,3 +95,18 @@ for (const file of [
     assert.ok(existsSync(join(root, file)))
   })
 }
+
+test('public agent and workflow docs contain no machine-specific markers', () => {
+  const markers = [/\/home\//, /\/Users\//, /127\.0\.0\.1:\d+/, /\.service\b/, /\bVPS\b/]
+  for (const file of ['AGENTS.md', 'docs/development-workflow.md']) {
+    const text = readFileSync(join(root, file), 'utf8')
+    for (const marker of markers) assert.ok(!marker.test(text), file + ' matches ' + marker)
+  }
+})
+
+test('machine-local instruction overlays are ignored', () => {
+  const ignore = readFileSync(join(root, '.gitignore'), 'utf8')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+  for (const file of ['AGENTS.local.md', 'CLAUDE.local.md']) assert.ok(ignore.includes(file), file + ' is not ignored')
+})

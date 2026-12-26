@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { parentDirectory } from '../src/paths.js'
 
 const cases = [
-  ['/home/developer/Project/file.txt', '/home/developer/Project'],
-  ['/home/developer/Project', '/home/developer'],
+  ['/srv/project/file.txt', '/srv/project'],
+  ['/srv/project', '/srv'],
   ['/file', '/'],
   ['/', '/'],
   ['/a/b/', '/a'],
