@@ -2,7 +2,7 @@
 
 A VS Code-style workbench beside the chat for DeepSeek Harness (DSH). It works on the active chat session's workspace and is designed to show uncommitted changes and diffs without leaving the Harness.
 
-> **Status: v1.0, version 0.1.2, published on npm.** Install with `dsh plugin --profile web add dsh-system-code`.
+> **Status: v1.0, version 0.2.0, published on npm.** Install with `dsh plugin --profile web add dsh-system-code`.
 
 ## What DSH Code provides
 
@@ -10,6 +10,7 @@ A VS Code-style workbench beside the chat for DeepSeek Harness (DSH). It works o
 - **Placements A–D** from one workbench: the official right-side dock (default), a movable/resizable floating window, a bottom drawer and a separate browser tab. An open workbench offers **Apply now** or **Later** when placement changes; tab placement opens the active chat session only after unresolved drafts are handled.
 - **Workspace Explorer** with lazy folder loading, deterministic ordering, hidden files, a fixed ignored-directory list, symlink markers, truncation notices, file/folder create, rename, delete, upload and download.
 - **Local Monaco editing** for UTF-8 text up to 2 MiB, with per-tab models, undo/redo, Find, Save, conflict detection, BOM/CRLF preservation, read-only states for binary/oversized/unsupported-encoding/symlink files, and safe draft prompts before closing or changing placement.
+- **Language intelligence and diagnostics** from local Monaco workers for JavaScript/TypeScript, JSON, CSS/SCSS/Less and HTML: JavaScript/TypeScript suggestions, hover, navigation and Format Document; JavaScript/TypeScript diagnostics; JSON and CSS syntax diagnostics; a Problems panel with click-to-open navigation, error/warning counts in the status bar, F8 / Shift+F8 problem navigation and a Show Problems command. Models for open files share a session-scoped URI space so TypeScript relative imports resolve across open tabs. All assets are local; no external language server or network service is used.
 - **Search and replace** across the workspace with case, whole-word, regular-expression, include and exclude glob options, cancellation, result caps, revision-checked replacements and an explicit confirmation.
 - **Source Control** with a repository selector for nested repositories, grouped status (Conflicts, Staged Changes, Changes, Untracked Files), whitespace-aware diffs, inline and side-by-side modes, binary/oversized notices, commit history, commit detail and Parent/Commit diffs.
 - **Git actions** with explicit confirmations: stage, unstage, discard, Stage All, Unstage All, commit, branch creation/switch, fetch, fast-forward-only pull and push. Stage/commit refuses to include changes outside the workspace, dirty branch switching is refused, and no Git operation runs through a shell.
@@ -69,6 +70,8 @@ Keyboard shortcuts:
 - `Ctrl/Cmd+S` — save the active file
 - `Ctrl/Cmd+F` — Find in the editor
 - `Ctrl/Cmd+G` — Go to line
+- `Shift+Alt+F` — format the active document
+- `F8` / `Shift+F8` — next/previous problem
 - `F7` / `Shift+F7` — next/previous change in a diff
 - `Ctrl/Cmd+B` — toggle the Code sidebar
 - `Ctrl/Cmd+J` — toggle the bottom terminal panel
@@ -101,7 +104,7 @@ Representative caps: JSON request bodies 4 MiB; directory lists 2,000 entries; e
 
 ## Known limitations in v1.0
 
-- No language servers, completion LSP, AI features, debugger, SSH remote editing, extension marketplace or embedded chat.
+- Language intelligence comes from Monaco's built-in JS/TS, JSON, CSS and HTML workers. Diagnostics cover open files; project-wide indexing and external language servers (for example Python, Go and Rust) are not included yet. AI features, a debugger, SSH remote editing, an extension marketplace and embedded chat are also not included.
 - Office previews (xlsx, docx, pptx) are unsupported; opening one shows an explicit unsupported message. Markdown raw HTML is escaped rather than rendered.
 - The diff viewer does not edit conflicts and conflict content is shown as-is; resolve conflicts outside DSH Code. Office-style merge editors and conflict-resolution controls are not included.
 - No stash, rebase, force-push, history rewrite, tag management, custom merge/conflict resolution UI, multi-root workspace or per-language formatting/linting.
@@ -119,7 +122,7 @@ pnpm --filter dsh-system-code run build
 pnpm verify
 ```
 
-The package test suite covers workspace path confinement, shared ignore rules, revision/text helpers, filesystem and search APIs, Git status parsing and Git integration against temporary repositories and a local bare remote, HTTP envelopes and limits, settings recovery, client event reconnect/polling behavior, English copy parity and an editor-label scan. Browser end-to-end checks run against an isolated DSH Web instance with a packed tarball (Explorer, Monaco, search/replace, diffs, Git actions and sync, file operations, Quick Open/palette/split, settings, placement/draft preservation, terminal, previews and security route checks).
+The package test suite covers workspace path confinement, shared ignore rules, revision/text helpers, filesystem and search APIs, diagnostics normalization, Git status parsing and Git integration against temporary repositories and a local bare remote, HTTP envelopes and limits, settings recovery, client event reconnect/polling behavior, English copy parity and an editor-label scan. Browser end-to-end checks run against an isolated DSH Web instance with a packed tarball (Explorer, Monaco editing and language diagnostics, Problems/F8/format commands, search/replace, diffs, Git actions and sync, file operations, Quick Open/palette/split, settings, placement/draft preservation, terminal, previews and security route checks).
 
 `pnpm verify` is the repository gate: ESLint, Prettier check, all package and repository tests, esbuild rebuilds, the committed `client.js` drift check and the npm pack dry-run. The reproducible build input is `src/`; `client.js` is generated and committed for DSH to load directly.
 

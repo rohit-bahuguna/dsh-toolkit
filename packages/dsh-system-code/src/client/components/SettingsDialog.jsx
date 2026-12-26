@@ -320,6 +320,9 @@ export function SettingsDialog({ currentPlacement, onClose, onApplyPlacement }) 
               <li>{STRINGS.shortcutSave}</li>
               <li>{STRINGS.shortcutFind}</li>
               <li>{STRINGS.shortcutGoToLine}</li>
+              <li>{STRINGS.shortcutFormatDocument}</li>
+              <li>{STRINGS.shortcutNextProblem}</li>
+              <li>{STRINGS.shortcutPreviousProblem}</li>
               <li>{STRINGS.shortcutNextChange}</li>
               <li>{STRINGS.shortcutPreviousChange}</li>
               <li>{STRINGS.shortcutToggleSidebar}</li>

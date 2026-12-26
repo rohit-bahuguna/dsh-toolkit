@@ -38,11 +38,11 @@ __export(index_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(index_exports);
-var React23 = __toESM(require("react"), 1);
+var React24 = __toESM(require("react"), 1);
 
 // src/shared/protocol.js
 var PACKAGE_NAME = "dsh-system-code";
-var VERSION = "0.1.2";
+var VERSION = "0.2.0";
 var API_PREFIX = "/api/dsh-code";
 var STREAM_PREFIX = "/dsh-code";
 var SETTINGS_KEY = "dsh-code:settings:v1";
@@ -389,8 +389,19 @@ var STRINGS = Object.freeze({
   editorPlaceholderHint: "Ctrl/Cmd+P opens Quick Open. Ctrl/Cmd+Shift+P opens the Command Palette.",
   bottomPanel: "Bottom panel",
   bottomPanelTerminal: "Terminal",
+  bottomPanelProblems: "Problems",
+  bottomPanelViewLabel: "Bottom panel views",
   bottomPanelPlaceholder: "The DSH terminal is not available in this DSH composition.",
   bottomPanelClose: "Close bottom panel",
+  problemsEmpty: "No problems were detected in open files.",
+  problemsOpenFilesNote: "Diagnostics are shown for open files.",
+  problemsSummary: "Errors: {errors} \xB7 Warnings: {warnings}",
+  problemSeverityError: "Error",
+  problemSeverityWarning: "Warning",
+  problemSeverityInfo: "Info",
+  problemSeverityHint: "Hint",
+  problemPosition: "line {line}, column {column}",
+  problemAriaLabel: "{severity}: {message} at {path}, line {line}, column {column}",
   toggleBottomPanelShow: "Show bottom panel",
   toggleBottomPanelHide: "Hide bottom panel",
   statusBarLabel: "Status bar",
@@ -405,6 +416,8 @@ var STRINGS = Object.freeze({
   statusEol: "LF",
   statusEncoding: "UTF-8",
   statusLanguage: "Plain Text",
+  statusProblemsTitle: "Show Problems",
+  statusProblemsLabel: "Problems: errors {errors}, warnings {warnings}",
   refreshWorkspace: "Refresh workspace",
   refreshStale: "Refresh workspace (changes may be available)",
   topbarChanges: "Changes {count}",
@@ -473,7 +486,7 @@ var STRINGS = Object.freeze({
   cancel: "Cancel",
   aboutSection: "About",
   aboutVersion: "Version {version}",
-  aboutNotes: "DSH Code is a workspace workbench for the active chat session: browse and edit workspace files, review Git changes, search, use the official DSH terminal and preview Markdown, images and PDFs. All file edits and Git actions are real and explicit.",
+  aboutNotes: "DSH Code is a workspace workbench for the active chat session: browse and edit workspace files with local language diagnostics and Problems, review Git changes, search, use the official DSH terminal and preview Markdown, images and PDFs. All file edits and Git actions are real and explicit.",
   shortcutsTitle: "Keyboard shortcuts",
   shortcutToggleSidebar: "Ctrl/Cmd+B \u2014 Toggle sidebar",
   shortcutToggleBottomPanel: "Ctrl/Cmd+J \u2014 Toggle bottom panel",
@@ -763,6 +776,10 @@ var STRINGS = Object.freeze({
   commandShowExplorer: "Show Explorer",
   commandShowSearch: "Show Search",
   commandShowSourceControl: "Show Source Control",
+  commandShowProblems: "Show Problems",
+  commandFormatDocument: "Format Document",
+  commandNextProblem: "Go to Next Problem",
+  commandPreviousProblem: "Go to Previous Problem",
   commandOpenSettings: "Open Settings",
   commandToggleSidebar: "Toggle Sidebar",
   commandToggleBottomPanel: "Toggle Bottom Panel",
@@ -797,6 +814,9 @@ var STRINGS = Object.freeze({
   shortcutSave: "Ctrl/Cmd+S \u2014 Save active file",
   shortcutFind: "Ctrl/Cmd+F \u2014 Find in editor",
   shortcutGoToLine: "Ctrl/Cmd+G \u2014 Go to line",
+  shortcutFormatDocument: "Shift+Alt+F \u2014 Format document",
+  shortcutNextProblem: "F8 \u2014 Next problem",
+  shortcutPreviousProblem: "Shift+F8 \u2014 Previous problem",
   shortcutNextChange: "F7 \u2014 Next change in diff",
   shortcutPreviousChange: "Shift+F7 \u2014 Previous change in diff",
   shortcutSourceControl: "Ctrl/Cmd+Shift+G \u2014 Focus Source Control",
@@ -10519,6 +10539,42 @@ function watchMonacoTheme(monaco) {
   observer.observe(document.body, { attributes: true, attributeFilter: ["data-ds-dark-theme"] });
   return () => observer.disconnect();
 }
+function configureLanguageServices(monaco) {
+  const typescript = monaco.languages?.typescript;
+  if (typescript !== void 0 && typescript !== null) {
+    const compilerOptions = {
+      target: typescript.ScriptTarget.ES2020,
+      module: typescript.ModuleKind.ESNext,
+      moduleResolution: typescript.ModuleResolutionKind.NodeJs,
+      jsx: typescript.JsxEmit.React,
+      allowJs: true,
+      checkJs: false,
+      allowNonTsExtensions: true,
+      allowSyntheticDefaultImports: true,
+      esModuleInterop: true,
+      resolveJsonModule: true,
+      skipLibCheck: true
+    };
+    typescript.typescriptDefaults.setCompilerOptions(compilerOptions);
+    typescript.javascriptDefaults.setCompilerOptions({ ...compilerOptions });
+    typescript.typescriptDefaults.setDiagnosticsOptions({
+      noSyntaxValidation: false,
+      noSemanticValidation: false,
+      onlyVisible: false
+    });
+    typescript.javascriptDefaults.setDiagnosticsOptions({
+      noSyntaxValidation: false,
+      noSemanticValidation: false,
+      onlyVisible: false
+    });
+    typescript.typescriptDefaults.setEagerModelSync(true);
+    typescript.javascriptDefaults.setEagerModelSync(true);
+  }
+  const json = monaco.languages?.json;
+  if (json !== void 0 && json !== null) {
+    json.jsonDefaults.setDiagnosticsOptions({ validate: true, allowComments: false, schemas: [] });
+  }
+}
 function loadMonaco() {
   if (typeof window === "undefined") {
     return Promise.reject(new Error(STRINGS.editorLoadError));
@@ -10557,7 +10613,10 @@ function loadMonaco() {
           ["vs/editor/editor.main"],
           () => {
             if (window.monaco === void 0) fail();
-            else finish(window.monaco);
+            else {
+              configureLanguageServices(window.monaco);
+              finish(window.monaco);
+            }
           },
           fail
         );
@@ -10656,6 +10715,12 @@ function GitBranchIcon({ size = 16 }) {
 }
 function WarningIcon({ size = 16 }) {
   return /* @__PURE__ */ React.createElement(Svg, { size }, /* @__PURE__ */ React.createElement("path", { d: "M8 2.2 14.2 13H1.8L8 2.2Z" }), /* @__PURE__ */ React.createElement("path", { d: "M8 6.2v3.4M8 11.2v.2" }));
+}
+function ErrorIcon({ size = 16 }) {
+  return /* @__PURE__ */ React.createElement(Svg, { size }, /* @__PURE__ */ React.createElement("circle", { cx: "8", cy: "8", r: "5.7" }), /* @__PURE__ */ React.createElement("path", { d: "M8 4.7v3.8M8 11v.2" }));
+}
+function InfoIcon({ size = 16 }) {
+  return /* @__PURE__ */ React.createElement(Svg, { size }, /* @__PURE__ */ React.createElement("circle", { cx: "8", cy: "8", r: "5.7" }), /* @__PURE__ */ React.createElement("path", { d: "M8 7.1v3.7M8 4.8v.2" }));
 }
 function ArrowLeftIcon({ size = 16 }) {
   return /* @__PURE__ */ React.createElement(Svg, { size }, /* @__PURE__ */ React.createElement("path", { d: "M13 8H3M6.5 4.5 3 8l3.5 3.5" }));
@@ -11333,6 +11398,52 @@ var CSS = `
   color: var(--dsh-code-text-secondary);
   text-transform: uppercase;
 }
+.dsh-code-bottomPanelTabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 100%;
+  min-width: 0;
+}
+.dsh-code-bottomPanelTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--dsh-code-text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.dsh-code-bottomPanelTab:hover {
+  color: var(--dsh-code-text);
+  background: var(--dsh-code-hover);
+}
+.dsh-code-bottomPanelTab.is-active {
+  color: var(--dsh-code-text);
+  border-bottom-color: var(--dsh-code-accent);
+}
+.dsh-code-bottomPanelBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsh-code-accent) 16%, transparent);
+  color: var(--dsh-code-text);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
 .dsh-code-bottomPanelBody {
   flex: 1 1 auto;
   display: flex;
@@ -11343,6 +11454,111 @@ var CSS = `
   color: var(--dsh-code-text-tertiary);
   font-size: 12px;
   text-align: center;
+}
+.dsh-code-problems {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--dsh-code-text);
+  text-align: left;
+}
+.dsh-code-problemsSummary {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--dsh-code-border-soft);
+  color: var(--dsh-code-text-secondary);
+  font-size: 11px;
+}
+.dsh-code-problemList {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 0;
+  overflow: auto;
+  list-style: none;
+}
+.dsh-code-problemItem {
+  margin: 0;
+}
+.dsh-code-problemRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--dsh-code-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dsh-code-problemRow:hover {
+  background: var(--dsh-code-hover);
+}
+.dsh-code-problemSeverity {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--dsh-code-text-secondary);
+}
+.dsh-code-problemRow-error .dsh-code-problemSeverity {
+  color: var(--dsh-code-danger);
+}
+.dsh-code-problemRow-warning .dsh-code-problemSeverity {
+  color: var(--dsh-code-warning);
+}
+.dsh-code-problemContent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dsh-code-problemMessage {
+  font-size: 12px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.dsh-code-problemMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--dsh-code-text-tertiary);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.dsh-code-problemPath {
+  font-family: var(--dsh-code-mono);
+}
+.dsh-code-problemPosition,
+.dsh-code-problemSource,
+.dsh-code-problemCode {
+  white-space: nowrap;
+}
+.dsh-code-problemSource,
+.dsh-code-problemCode {
+  color: var(--dsh-code-text-secondary);
+}
+.dsh-code-problemsEmpty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  color: var(--dsh-code-text-tertiary);
+  font-size: 12px;
+  text-align: center;
+}
+.dsh-code-problemsNote {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-top: 1px solid var(--dsh-code-border-soft);
+  color: var(--dsh-code-text-tertiary);
+  font-size: 11px;
 }
 
 .dsh-code-statusbar {
@@ -11361,6 +11577,35 @@ var CSS = `
 .dsh-code-statusGroup { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .dsh-code-statusItem { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsh-code-statusPath { max-width: 280px; }
+.dsh-code-statusProblems {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsh-code-text-tertiary);
+  font: inherit;
+  cursor: pointer;
+}
+.dsh-code-statusProblems:hover {
+  background: var(--dsh-code-hover);
+  color: var(--dsh-code-text);
+}
+.dsh-code-statusProblemCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.dsh-code-statusProblemErrors.has-diagnostics {
+  color: var(--dsh-code-danger);
+}
+.dsh-code-statusProblemWarnings.has-diagnostics {
+  color: var(--dsh-code-warning);
+}
 
 .dsh-code-empty {
   display: flex;
@@ -12901,10 +13146,10 @@ function followActiveSession(sessionId) {
 }
 
 // src/client/placement.jsx
-var React22 = __toESM(require("react"), 1);
+var React23 = __toESM(require("react"), 1);
 
 // src/client/app.jsx
-var React20 = __toESM(require("react"), 1);
+var React21 = __toESM(require("react"), 1);
 
 // src/shared/language.js
 var EXTENSIONS = {
@@ -13670,7 +13915,7 @@ function SettingsDialog({ currentPlacement, onClose, onApplyPlacement }) {
       }
     },
     STRINGS.resetGeometry
-  ), /* @__PURE__ */ React5.createElement("button", { type: "button", className: "dsh-code-button", onClick: () => setConfirmReset(true) }, STRINGS.resetDefaults))), /* @__PURE__ */ React5.createElement("section", { className: "dsh-code-settingsSection" }, /* @__PURE__ */ React5.createElement("h3", { className: "dsh-code-settingsHeading" }, STRINGS.aboutSection), /* @__PURE__ */ React5.createElement("p", { className: "dsh-code-settingsHint" }, t("aboutVersion", { version: VERSION })), /* @__PURE__ */ React5.createElement("p", { className: "dsh-code-volumeNote" }, STRINGS.aboutNotes), /* @__PURE__ */ React5.createElement("h4", { className: "dsh-code-settingsHeading" }, STRINGS.shortcutsTitle), /* @__PURE__ */ React5.createElement("ul", { className: "dsh-code-shortcutList" }, /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutQuickOpen), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutCommandPalette), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutSave), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutFind), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutGoToLine), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutNextChange), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutPreviousChange), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutToggleSidebar), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutToggleBottomPanel), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutSourceControl), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutCloseDialog)), /* @__PURE__ */ React5.createElement("p", { className: "dsh-code-volumeNote" }, STRINGS.terminalUnavailableNote), /* @__PURE__ */ React5.createElement("p", { className: "dsh-code-volumeNote" }, STRINGS.securityNote)), /* @__PURE__ */ React5.createElement("div", { className: "dsh-code-modalFooter" }, /* @__PURE__ */ React5.createElement("div", { className: "dsh-code-modalActions" }, /* @__PURE__ */ React5.createElement("button", { type: "button", className: "dsh-code-button", onClick: onClose }, STRINGS.close)))));
+  ), /* @__PURE__ */ React5.createElement("button", { type: "button", className: "dsh-code-button", onClick: () => setConfirmReset(true) }, STRINGS.resetDefaults))), /* @__PURE__ */ React5.createElement("section", { className: "dsh-code-settingsSection" }, /* @__PURE__ */ React5.createElement("h3", { className: "dsh-code-settingsHeading" }, STRINGS.aboutSection), /* @__PURE__ */ React5.createElement("p", { className: "dsh-code-settingsHint" }, t("aboutVersion", { version: VERSION })), /* @__PURE__ */ React5.createElement("p", { className: "dsh-code-volumeNote" }, STRINGS.aboutNotes), /* @__PURE__ */ React5.createElement("h4", { className: "dsh-code-settingsHeading" }, STRINGS.shortcutsTitle), /* @__PURE__ */ React5.createElement("ul", { className: "dsh-code-shortcutList" }, /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutQuickOpen), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutCommandPalette), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutSave), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutFind), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutGoToLine), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutFormatDocument), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutNextProblem), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutPreviousProblem), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutNextChange), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutPreviousChange), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutToggleSidebar), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutToggleBottomPanel), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutSourceControl), /* @__PURE__ */ React5.createElement("li", null, STRINGS.shortcutCloseDialog)), /* @__PURE__ */ React5.createElement("p", { className: "dsh-code-volumeNote" }, STRINGS.terminalUnavailableNote), /* @__PURE__ */ React5.createElement("p", { className: "dsh-code-volumeNote" }, STRINGS.securityNote)), /* @__PURE__ */ React5.createElement("div", { className: "dsh-code-modalFooter" }, /* @__PURE__ */ React5.createElement("div", { className: "dsh-code-modalActions" }, /* @__PURE__ */ React5.createElement("button", { type: "button", className: "dsh-code-button", onClick: onClose }, STRINGS.close)))));
 }
 
 // src/client/components/Explorer.jsx
@@ -14008,7 +14253,7 @@ var entries = /* @__PURE__ */ new Map();
 function modelEntry(tabId) {
   return entries.get(tabId);
 }
-function ensureFileModel(tab, monaco) {
+function ensureFileModel(sessionId, tab, monaco) {
   const existing = entries.get(tab.id);
   if (existing !== void 0) {
     existing.pendingDispose = false;
@@ -14016,7 +14261,7 @@ function ensureFileModel(tab, monaco) {
   }
   const language = tab.language ?? languageForPath(tab.path);
   const path = tab.path.split("/").map((segment) => encodeURIComponent(segment)).join("/");
-  const uri = monaco.Uri.parse("inmemory://dsh-code/" + tab.id + "/" + path);
+  const uri = monaco.Uri.parse("inmemory://dsh-code/" + encodeURIComponent(sessionId) + "/" + path);
   const model = monaco.editor.createModel(tab.content ?? "", language, uri);
   model.setEOL(monaco.editor.EndOfLineSequence.LF);
   const entry = {
@@ -16680,6 +16925,23 @@ var React15 = __toESM(require("react"), 1);
 // src/client/components/FileEditor.jsx
 var React11 = __toESM(require("react"), 1);
 
+// src/client/editor-registry.js
+var editors = /* @__PURE__ */ new Map();
+function keyFor(sessionId, pane) {
+  return sessionId + "|" + pane;
+}
+function setPaneEditor(sessionId, pane, editor) {
+  if (editor === null || editor === void 0) return;
+  editors.set(keyFor(sessionId, pane), editor);
+}
+function clearPaneEditor(sessionId, pane, editor) {
+  const key = keyFor(sessionId, pane);
+  if (editors.get(key) === editor) editors.delete(key);
+}
+function getPaneEditor(sessionId, pane) {
+  return editors.get(keyFor(sessionId, pane)) ?? null;
+}
+
 // src/client/editor-status.js
 var import_react4 = require("react");
 var positions = /* @__PURE__ */ new Map();
@@ -16765,6 +17027,7 @@ function MonacoFileEditor({ sessionId, pane, tab, settings }) {
       model: null
     });
     editorRef.current = editor;
+    setPaneEditor(sessionId, pane, editor);
     const contentDisposable = editor.onDidChangeModelContent(() => {
       const tabId = currentTabIdRef.current;
       if (tabId !== null) syncTabDirty(sessionId, tabId);
@@ -16787,6 +17050,7 @@ function MonacoFileEditor({ sessionId, pane, tab, settings }) {
         detachModel(tabId);
         currentTabIdRef.current = null;
       }
+      clearPaneEditor(sessionId, pane, editor);
       contentDisposable.dispose();
       cursorDisposable.dispose();
       editor.dispose();
@@ -16813,7 +17077,7 @@ function MonacoFileEditor({ sessionId, pane, tab, settings }) {
         }
       }
     }
-    const entry = ensureFileModel(tab, monaco);
+    const entry = ensureFileModel(sessionId, tab, monaco);
     editor.setModel(entry.model);
     currentTabIdRef.current = tab.id;
     if (previousId !== null) detachModel(previousId);
@@ -21965,10 +22229,48 @@ function EditorArea({ sessionId, session, settings }) {
   ));
 }
 
-// src/client/components/QuickOpen.jsx
+// src/client/components/ProblemsPanel.jsx
 var React17 = __toESM(require("react"), 1);
+var SEVERITY_LABELS = {
+  error: "problemSeverityError",
+  warning: "problemSeverityWarning",
+  info: "problemSeverityInfo",
+  hint: "problemSeverityHint"
+};
+function SeverityIcon({ severity }) {
+  if (severity === "error") return /* @__PURE__ */ React17.createElement(ErrorIcon, { size: 14 });
+  if (severity === "warning") return /* @__PURE__ */ React17.createElement(WarningIcon, { size: 14 });
+  return /* @__PURE__ */ React17.createElement(InfoIcon, { size: 14 });
+}
+function ProblemsPanel({ problems, counts, onSelect }) {
+  const items = Array.isArray(problems) ? problems : [];
+  const summaryCounts = counts ?? { errors: 0, warnings: 0 };
+  return /* @__PURE__ */ React17.createElement("div", { className: "dsh-code-problems", role: "region", "aria-label": STRINGS.bottomPanelProblems }, /* @__PURE__ */ React17.createElement("div", { className: "dsh-code-problemsSummary", role: "status" }, t("problemsSummary", summaryCounts)), items.length === 0 ? /* @__PURE__ */ React17.createElement("div", { className: "dsh-code-problemsEmpty" }, STRINGS.problemsEmpty) : /* @__PURE__ */ React17.createElement("ul", { className: "dsh-code-problemList", "aria-label": STRINGS.bottomPanelProblems }, items.map((problem) => {
+    const severityKey = SEVERITY_LABELS[problem.severity] ?? SEVERITY_LABELS.info;
+    return /* @__PURE__ */ React17.createElement("li", { key: problem.id, className: "dsh-code-problemItem" }, /* @__PURE__ */ React17.createElement(
+      "button",
+      {
+        type: "button",
+        className: "dsh-code-problemRow dsh-code-problemRow-" + problem.severity,
+        "aria-label": t("problemAriaLabel", {
+          severity: t(severityKey),
+          message: problem.message,
+          path: problem.path,
+          line: problem.line,
+          column: problem.column
+        }),
+        onClick: () => onSelect(problem)
+      },
+      /* @__PURE__ */ React17.createElement("span", { className: "dsh-code-problemSeverity", "aria-hidden": "true" }, /* @__PURE__ */ React17.createElement(SeverityIcon, { severity: problem.severity })),
+      /* @__PURE__ */ React17.createElement("span", { className: "dsh-code-problemContent" }, /* @__PURE__ */ React17.createElement("span", { className: "dsh-code-problemMessage" }, problem.message), /* @__PURE__ */ React17.createElement("span", { className: "dsh-code-problemMeta" }, /* @__PURE__ */ React17.createElement("span", { className: "dsh-code-problemPath" }, problem.path), /* @__PURE__ */ React17.createElement("span", { className: "dsh-code-problemPosition" }, t("problemPosition", { line: problem.line, column: problem.column })), problem.source !== "" && /* @__PURE__ */ React17.createElement("span", { className: "dsh-code-problemSource" }, problem.source), problem.code !== "" && /* @__PURE__ */ React17.createElement("span", { className: "dsh-code-problemCode" }, problem.code)))
+    ));
+  })), /* @__PURE__ */ React17.createElement("div", { className: "dsh-code-problemsNote" }, STRINGS.problemsOpenFilesNote));
+}
+
+// src/client/components/QuickOpen.jsx
+var React18 = __toESM(require("react"), 1);
 var import_react_dom3 = require("react-dom");
-var { useEffect: useEffect13, useId: useId2, useRef: useRef12, useState: useState11 } = React17;
+var { useEffect: useEffect13, useId: useId2, useRef: useRef12, useState: useState11 } = React18;
 function rankFiles(files, query) {
   const needle = query.toLowerCase();
   if (needle.length === 0) return files;
@@ -22054,7 +22356,7 @@ function QuickOpen({ sessionId, onClose }) {
     }
   }
   return (0, import_react_dom3.createPortal)(
-    /* @__PURE__ */ React17.createElement(
+    /* @__PURE__ */ React18.createElement(
       "div",
       {
         className: "dsh-code-paletteBackdrop dsh-code-scope",
@@ -22062,7 +22364,7 @@ function QuickOpen({ sessionId, onClose }) {
           if (event.target === event.currentTarget) onClose();
         }
       },
-      /* @__PURE__ */ React17.createElement(
+      /* @__PURE__ */ React18.createElement(
         "div",
         {
           className: "dsh-code-palette",
@@ -22071,8 +22373,8 @@ function QuickOpen({ sessionId, onClose }) {
           "aria-label": STRINGS.quickOpenTitle,
           onKeyDown
         },
-        /* @__PURE__ */ React17.createElement("div", { className: "dsh-code-paletteHeader" }, /* @__PURE__ */ React17.createElement("span", { className: "dsh-code-paletteTitle" }, STRINGS.quickOpenTitle)),
-        /* @__PURE__ */ React17.createElement(
+        /* @__PURE__ */ React18.createElement("div", { className: "dsh-code-paletteHeader" }, /* @__PURE__ */ React18.createElement("span", { className: "dsh-code-paletteTitle" }, STRINGS.quickOpenTitle)),
+        /* @__PURE__ */ React18.createElement(
           "input",
           {
             ref: inputRef,
@@ -22089,7 +22391,7 @@ function QuickOpen({ sessionId, onClose }) {
             onChange: (event) => setQuery(event.target.value)
           }
         ),
-        /* @__PURE__ */ React17.createElement("div", { id: listId, className: "dsh-code-paletteList", role: "listbox", "aria-label": STRINGS.quickOpenTitle }, loading && /* @__PURE__ */ React17.createElement("div", { className: "dsh-code-paletteMessage", role: "status" }, STRINGS.quickOpenLoading), error !== null && /* @__PURE__ */ React17.createElement("div", { className: "dsh-code-paletteMessage dsh-code-paletteError", role: "alert" }, /* @__PURE__ */ React17.createElement(WarningIcon, { size: 14 }), /* @__PURE__ */ React17.createElement("span", null, t("quickOpenError", { message: error }))), !loading && error === null && files.length === 0 && /* @__PURE__ */ React17.createElement("div", { className: "dsh-code-paletteMessage" }, STRINGS.quickOpenNoResults), !loading && error === null && files.map((file, index) => /* @__PURE__ */ React17.createElement(
+        /* @__PURE__ */ React18.createElement("div", { id: listId, className: "dsh-code-paletteList", role: "listbox", "aria-label": STRINGS.quickOpenTitle }, loading && /* @__PURE__ */ React18.createElement("div", { className: "dsh-code-paletteMessage", role: "status" }, STRINGS.quickOpenLoading), error !== null && /* @__PURE__ */ React18.createElement("div", { className: "dsh-code-paletteMessage dsh-code-paletteError", role: "alert" }, /* @__PURE__ */ React18.createElement(WarningIcon, { size: 14 }), /* @__PURE__ */ React18.createElement("span", null, t("quickOpenError", { message: error }))), !loading && error === null && files.length === 0 && /* @__PURE__ */ React18.createElement("div", { className: "dsh-code-paletteMessage" }, STRINGS.quickOpenNoResults), !loading && error === null && files.map((file, index) => /* @__PURE__ */ React18.createElement(
           "button",
           {
             key: file.path,
@@ -22105,10 +22407,10 @@ function QuickOpen({ sessionId, onClose }) {
             },
             onMouseEnter: () => setSelected(index)
           },
-          /* @__PURE__ */ React17.createElement(FileGlyph, { path: file.path }),
-          /* @__PURE__ */ React17.createElement("span", { className: "dsh-code-palettePath" }, file.path)
-        )), truncated && !loading && /* @__PURE__ */ React17.createElement("div", { className: "dsh-code-paletteMessage dsh-code-paletteNotice", role: "status" }, STRINGS.quickOpenTruncated)),
-        /* @__PURE__ */ React17.createElement("div", { className: "dsh-code-paletteFooter" }, STRINGS.quickOpenHint)
+          /* @__PURE__ */ React18.createElement(FileGlyph, { path: file.path }),
+          /* @__PURE__ */ React18.createElement("span", { className: "dsh-code-palettePath" }, file.path)
+        )), truncated && !loading && /* @__PURE__ */ React18.createElement("div", { className: "dsh-code-paletteMessage dsh-code-paletteNotice", role: "status" }, STRINGS.quickOpenTruncated)),
+        /* @__PURE__ */ React18.createElement("div", { className: "dsh-code-paletteFooter" }, STRINGS.quickOpenHint)
       )
     ),
     document.body
@@ -22116,9 +22418,9 @@ function QuickOpen({ sessionId, onClose }) {
 }
 
 // src/client/components/Palette.jsx
-var React18 = __toESM(require("react"), 1);
+var React19 = __toESM(require("react"), 1);
 var import_react_dom4 = require("react-dom");
-var { useEffect: useEffect14, useId: useId3, useRef: useRef13, useState: useState12 } = React18;
+var { useEffect: useEffect14, useId: useId3, useRef: useRef13, useState: useState12 } = React19;
 function Palette({ commands, onClose }) {
   const [query, setQuery] = useState12("");
   const [selected, setSelected] = useState12(0);
@@ -22163,7 +22465,7 @@ function Palette({ commands, onClose }) {
     }
   }
   return (0, import_react_dom4.createPortal)(
-    /* @__PURE__ */ React18.createElement(
+    /* @__PURE__ */ React19.createElement(
       "div",
       {
         className: "dsh-code-paletteBackdrop dsh-code-scope",
@@ -22171,7 +22473,7 @@ function Palette({ commands, onClose }) {
           if (event.target === event.currentTarget) onClose();
         }
       },
-      /* @__PURE__ */ React18.createElement(
+      /* @__PURE__ */ React19.createElement(
         "div",
         {
           className: "dsh-code-palette",
@@ -22180,8 +22482,8 @@ function Palette({ commands, onClose }) {
           "aria-label": STRINGS.paletteTitle,
           onKeyDown
         },
-        /* @__PURE__ */ React18.createElement("div", { className: "dsh-code-paletteHeader" }, /* @__PURE__ */ React18.createElement("span", { className: "dsh-code-paletteTitle" }, STRINGS.paletteTitle)),
-        /* @__PURE__ */ React18.createElement(
+        /* @__PURE__ */ React19.createElement("div", { className: "dsh-code-paletteHeader" }, /* @__PURE__ */ React19.createElement("span", { className: "dsh-code-paletteTitle" }, STRINGS.paletteTitle)),
+        /* @__PURE__ */ React19.createElement(
           "input",
           {
             ref: inputRef,
@@ -22198,10 +22500,10 @@ function Palette({ commands, onClose }) {
             onChange: (event) => setQuery(event.target.value)
           }
         ),
-        /* @__PURE__ */ React18.createElement("div", { id: listId, className: "dsh-code-paletteList", role: "listbox", "aria-label": STRINGS.paletteTitle }, visible.length === 0 && /* @__PURE__ */ React18.createElement("div", { className: "dsh-code-paletteMessage" }, STRINGS.paletteNoResults), visible.map((command) => {
+        /* @__PURE__ */ React19.createElement("div", { id: listId, className: "dsh-code-paletteList", role: "listbox", "aria-label": STRINGS.paletteTitle }, visible.length === 0 && /* @__PURE__ */ React19.createElement("div", { className: "dsh-code-paletteMessage" }, STRINGS.paletteNoResults), visible.map((command) => {
           const isEnabled = command.enabled !== false;
           const isSelected = selectedCommand !== null && command.id === selectedCommand.id;
-          return /* @__PURE__ */ React18.createElement(
+          return /* @__PURE__ */ React19.createElement(
             "button",
             {
               key: command.id,
@@ -22222,11 +22524,11 @@ function Palette({ commands, onClose }) {
                 if (index !== -1) setSelected(index);
               }
             },
-            /* @__PURE__ */ React18.createElement("span", { className: "dsh-code-paletteLabel" }, command.label),
-            command.detail !== void 0 && /* @__PURE__ */ React18.createElement("span", { className: "dsh-code-paletteDetail" }, command.detail)
+            /* @__PURE__ */ React19.createElement("span", { className: "dsh-code-paletteLabel" }, command.label),
+            command.detail !== void 0 && /* @__PURE__ */ React19.createElement("span", { className: "dsh-code-paletteDetail" }, command.detail)
           );
         })),
-        /* @__PURE__ */ React18.createElement("div", { className: "dsh-code-paletteFooter" }, STRINGS.paletteHint)
+        /* @__PURE__ */ React19.createElement("div", { className: "dsh-code-paletteFooter" }, STRINGS.paletteHint)
       )
     ),
     document.body
@@ -22234,8 +22536,8 @@ function Palette({ commands, onClose }) {
 }
 
 // src/client/components/DialogHost.jsx
-var React19 = __toESM(require("react"), 1);
-var { useEffect: useEffect15, useRef: useRef14, useState: useState13 } = React19;
+var React20 = __toESM(require("react"), 1);
+var { useEffect: useEffect15, useRef: useRef14, useState: useState13 } = React20;
 function DialogBody({ config }) {
   const [value, setValue] = useState13(config.input?.initialValue ?? "");
   const inputRef = useRef14(null);
@@ -22252,7 +22554,7 @@ function DialogBody({ config }) {
     }
     answerDialog(choice.value);
   };
-  return /* @__PURE__ */ React19.createElement("div", { className: "dsh-code-dialogBody" }, config.body !== void 0 && /* @__PURE__ */ React19.createElement("p", { className: "dsh-code-dialogText" }, config.body), config.input !== void 0 && /* @__PURE__ */ React19.createElement("label", { className: "dsh-code-dialogField" }, /* @__PURE__ */ React19.createElement("span", { className: "dsh-code-fieldLabel" }, config.input.label), /* @__PURE__ */ React19.createElement(
+  return /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-dialogBody" }, config.body !== void 0 && /* @__PURE__ */ React20.createElement("p", { className: "dsh-code-dialogText" }, config.body), config.input !== void 0 && /* @__PURE__ */ React20.createElement("label", { className: "dsh-code-dialogField" }, /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-fieldLabel" }, config.input.label), /* @__PURE__ */ React20.createElement(
     "input",
     {
       ref: inputRef,
@@ -22271,7 +22573,7 @@ function DialogBody({ config }) {
         }
       }
     }
-  )), /* @__PURE__ */ React19.createElement("div", { className: "dsh-code-modalActions" }, config.choices.map((choice) => /* @__PURE__ */ React19.createElement(
+  )), /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-modalActions" }, config.choices.map((choice) => /* @__PURE__ */ React20.createElement(
     "button",
     {
       key: String(choice.value),
@@ -22286,13 +22588,136 @@ function DialogBody({ config }) {
 function DialogHost() {
   const dialog = useDialogRequest();
   if (dialog === null) return null;
-  return /* @__PURE__ */ React19.createElement(Modal, { title: dialog.title, closeLabel: STRINGS.cancel, onClose: () => answerDialog(dialog.closeValue ?? null) }, /* @__PURE__ */ React19.createElement(DialogBody, { key: dialog.id, config: dialog }));
+  return /* @__PURE__ */ React20.createElement(Modal, { title: dialog.title, closeLabel: STRINGS.cancel, onClose: () => answerDialog(dialog.closeValue ?? null) }, /* @__PURE__ */ React20.createElement(DialogBody, { key: dialog.id, config: dialog }));
+}
+
+// src/client/diagnostics.js
+var import_react5 = require("react");
+
+// src/shared/problems.js
+var PROBLEM_SEVERITY = Object.freeze({
+  error: 8,
+  warning: 4,
+  info: 2,
+  hint: 1
+});
+function problemSeverityName(severity) {
+  if (severity === PROBLEM_SEVERITY.error) return "error";
+  if (severity === PROBLEM_SEVERITY.warning) return "warning";
+  if (severity === PROBLEM_SEVERITY.hint) return "hint";
+  return "info";
+}
+function problemCodeText(code) {
+  if (code === null || code === void 0) return "";
+  if (typeof code === "object" && typeof code.value === "string") return code.value;
+  return String(code);
+}
+function compareText(left, right) {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+function collectProblems(entries3) {
+  const counts = { errors: 0, warnings: 0, infos: 0, hints: 0 };
+  const problems = [];
+  for (const entry of Array.isArray(entries3) ? entries3 : []) {
+    if (entry === null || typeof entry !== "object") continue;
+    const markers = Array.isArray(entry.markers) ? entry.markers : [];
+    for (let index = 0; index < markers.length; index += 1) {
+      const marker = markers[index];
+      if (marker === null || typeof marker !== "object") continue;
+      const severity = problemSeverityName(marker.severity);
+      if (severity === "error") counts.errors += 1;
+      else if (severity === "warning") counts.warnings += 1;
+      else if (severity === "hint") counts.hints += 1;
+      else counts.infos += 1;
+      const line = Number.isFinite(marker.startLineNumber) ? marker.startLineNumber : 1;
+      const column = Number.isFinite(marker.startColumn) ? marker.startColumn : 1;
+      const endLine = Number.isFinite(marker.endLineNumber) ? marker.endLineNumber : line;
+      const endColumn = Number.isFinite(marker.endColumn) ? marker.endColumn : column;
+      const path = typeof entry.path === "string" ? entry.path : "";
+      problems.push({
+        id: entry.tabId + ":" + line + ":" + column + ":" + endLine + ":" + endColumn + ":" + marker.severity + ":" + index,
+        tabId: entry.tabId,
+        title: typeof entry.title === "string" ? entry.title : path,
+        path,
+        severity,
+        severityValue: Number.isFinite(marker.severity) ? marker.severity : 0,
+        line,
+        column,
+        endLine,
+        endColumn,
+        message: typeof marker.message === "string" ? marker.message : "",
+        source: typeof marker.source === "string" ? marker.source : "",
+        code: problemCodeText(marker.code)
+      });
+    }
+  }
+  problems.sort(
+    (left, right) => compareText(left.path, right.path) || left.line - right.line || left.column - right.column || right.severityValue - left.severityValue || compareText(left.message, right.message)
+  );
+  return { problems, counts };
+}
+
+// src/client/diagnostics.js
+var EMPTY = Object.freeze({
+  problems: [],
+  counts: { errors: 0, warnings: 0, infos: 0, hints: 0 }
+});
+function useEditorProblems(tabs) {
+  const [monaco, setMonaco] = (0, import_react5.useState)(null);
+  const [markerVersion, setMarkerVersion] = (0, import_react5.useState)(0);
+  (0, import_react5.useEffect)(() => {
+    let cancelled = false;
+    loadMonaco().then((value) => {
+      if (!cancelled) setMonaco(value);
+    }).catch(() => {
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  (0, import_react5.useEffect)(() => {
+    if (monaco === null) return void 0;
+    let subscription;
+    try {
+      subscription = monaco.editor.onDidChangeMarkers(() => {
+        setMarkerVersion((current2) => current2 + 1);
+      });
+    } catch {
+      return void 0;
+    }
+    return () => {
+      try {
+        subscription.dispose();
+      } catch {
+      }
+    };
+  }, [monaco]);
+  return (0, import_react5.useMemo)(() => {
+    if (monaco === null) return EMPTY;
+    const entries3 = [];
+    for (const tab of Array.isArray(tabs) ? tabs : []) {
+      if (tab === null || tab.kind !== "file") continue;
+      const entry = modelEntry(tab.id);
+      if (entry === void 0) continue;
+      let markers;
+      try {
+        markers = monaco.editor.getModelMarkers({ resource: entry.model.uri });
+      } catch {
+        markers = [];
+      }
+      entries3.push({ tabId: tab.id, title: tab.title, path: tab.path, markers });
+    }
+    return collectProblems(entries3);
+  }, [tabs, monaco, markerVersion]);
 }
 
 // src/client/app.jsx
-var { useCallback: useCallback2, useEffect: useEffect16, useRef: useRef15, useState: useState14 } = React20;
+var { useCallback: useCallback2, useEffect: useEffect17, useRef: useRef15, useState: useState15 } = React21;
+var FORMAT_LANGUAGES = /* @__PURE__ */ new Set(["javascript", "typescript", "json", "css", "scss", "less", "html"]);
 function useWorkspaceInfo(sessionId, autoRefresh) {
-  const [state, setState] = useState14({
+  const [state, setState] = useState15({
     status: typeof sessionId === "string" && sessionId.length > 0 ? "loading" : "idle",
     value: null,
     error: null
@@ -22329,16 +22754,16 @@ function useWorkspaceInfo(sessionId, autoRefresh) {
       return { ok: false, error: normalized };
     }
   }, [sessionId]);
-  useEffect16(() => {
+  useEffect17(() => {
     refresh();
   }, [refresh]);
-  useEffect16(
+  useEffect17(
     () => () => {
       abortRef.current?.abort();
     },
     []
   );
-  useEffect16(() => {
+  useEffect17(() => {
     if (!autoRefresh || typeof sessionId !== "string" || sessionId.length === 0) return void 0;
     return subscribeFocusRefresh(() => {
       refresh();
@@ -22347,7 +22772,7 @@ function useWorkspaceInfo(sessionId, autoRefresh) {
   return { ...state, refresh };
 }
 function SidebarNote({ children }) {
-  return /* @__PURE__ */ React20.createElement("p", { className: "dsh-code-sidebarNote" }, children);
+  return /* @__PURE__ */ React21.createElement("p", { className: "dsh-code-sidebarNote" }, children);
 }
 var VIEW_ORDER = ["explorer", "search", "sourceControl"];
 var VIEWS = {
@@ -22381,7 +22806,7 @@ function changedFileCount(repo) {
 }
 function ActivityButton({ active, label, onClick, badge = 0, children }) {
   const described = badge > 0 ? label + ", " + (badge === 1 ? STRINGS.sourceControlBadgeOne : t("sourceControlBadge", { count: badge })) : label;
-  return /* @__PURE__ */ React20.createElement(
+  return /* @__PURE__ */ React21.createElement(
     "button",
     {
       type: "button",
@@ -22392,7 +22817,7 @@ function ActivityButton({ active, label, onClick, badge = 0, children }) {
       onClick
     },
     children,
-    badge > 0 && /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-activityBadge", "aria-hidden": "true" }, badge > 99 ? "99+" : badge)
+    badge > 0 && /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-activityBadge", "aria-hidden": "true" }, badge > 99 ? "99+" : badge)
   );
 }
 function Workbench({
@@ -22411,12 +22836,16 @@ function Workbench({
   const settings = useSettings();
   const workspace = useWorkspaceInfo(sessionId, settings.autoRefresh);
   const session = useSessionState(sessionId);
-  const [settingsOpen, setSettingsOpen] = useState14(false);
-  const [quickOpenOpen, setQuickOpenOpen] = useState14(false);
-  const [paletteOpen, setPaletteOpen] = useState14(false);
+  const [settingsOpen, setSettingsOpen] = useState15(false);
+  const [quickOpenOpen, setQuickOpenOpen] = useState15(false);
+  const [paletteOpen, setPaletteOpen] = useState15(false);
   const rootRef = useRef15(null);
+  const [bottomPanelView, setBottomPanelView] = useState15("terminal");
   const activeTab = activeTabOf(session, session.activePane);
   const activePosition = useEditorPosition(sessionId, session.activePane, activeTab?.id);
+  const diagnostics = useEditorProblems(session.tabs);
+  const diagnosticsRef = useRef15(diagnostics);
+  diagnosticsRef.current = diagnostics;
   const selectedRepo = selectedRepoOf(session);
   const changedCount = changedFileCount(selectedRepo);
   const isTab = shell === "tab";
@@ -22428,17 +22857,17 @@ function Workbench({
   const bottomPanelVisible = settings.bottomPanelVisible;
   const repoBranch = selectedRepo ? selectedRepo.detached === true ? STRINGS.detachedHeadLabel : selectedRepo.branch ?? STRINGS.detachedHeadLabel : null;
   const repoOidShort = String(selectedRepo?.oid ?? "").slice(0, 7);
-  useEffect16(() => {
+  useEffect17(() => {
     void refreshGitStatus(sessionId);
   }, [sessionId, session.gitVersion]);
-  useEffect16(() => {
+  useEffect17(() => {
     void refreshOpenTabs(sessionId);
     void refreshOpenPreviews(sessionId);
   }, [sessionId, session.fsVersion]);
-  useEffect16(() => {
+  useEffect17(() => {
     void refreshOpenDiffs(sessionId);
   }, [sessionId, session.gitVersion]);
-  useEffect16(
+  useEffect17(
     () => subscribeWorkspaceEvents({
       sessionId,
       onEvent: (event) => {
@@ -22452,7 +22881,7 @@ function Workbench({
     }),
     [sessionId]
   );
-  useEffect16(
+  useEffect17(
     () => subscribeFocusRefresh(() => {
       noteSessionRefresh(sessionId);
     }),
@@ -22500,14 +22929,66 @@ function Workbench({
     const apply3 = onApplyPlacement ?? (() => applyPlacement(ctx));
     return Boolean(await apply3());
   }
-  useEffect16(() => {
+  const openProblem = useCallback2(
+    (problem) => {
+      void openFile(sessionId, problem.path, { line: problem.line, column: problem.column });
+    },
+    [sessionId]
+  );
+  const showProblems = useCallback2(() => {
+    settingsStore.update({ bottomPanelVisible: true });
+    setBottomPanelView("problems");
+    window.setTimeout(() => {
+      const root = rootRef.current;
+      const target = root?.querySelector(".dsh-code-problemRow") ?? root?.querySelector('[data-dsh-code-bottom-tab="problems"]');
+      if (target instanceof HTMLElement) target.focus();
+    }, 0);
+  }, []);
+  const navigateProblem = useCallback2(
+    (direction) => {
+      const list = diagnosticsRef.current.problems;
+      if (list.length === 0) return;
+      const state = getSessionState(sessionId);
+      const active = activeTabOf(state, state.activePane);
+      const activePath = active !== void 0 && active.kind === "file" ? active.path : null;
+      const editor = getPaneEditor(sessionId, state.activePane);
+      const position = editor?.getPosition?.() ?? null;
+      const line = position?.lineNumber ?? 1;
+      const column = position?.column ?? 1;
+      let target = null;
+      if (direction > 0) {
+        target = activePath === null ? list[0] : list.find(
+          (problem) => problem.path > activePath || problem.path === activePath && (problem.line > line || problem.line === line && problem.column > column)
+        ) ?? list[0];
+      } else if (activePath === null) {
+        target = list[list.length - 1];
+      } else {
+        for (const problem of list) {
+          if (problem.path < activePath || problem.path === activePath && (problem.line < line || problem.line === line && problem.column < column)) {
+            target = problem;
+          }
+        }
+        if (target === null) target = list[list.length - 1];
+      }
+      if (target !== null) void openFile(sessionId, target.path, { line: target.line, column: target.column });
+    },
+    [sessionId]
+  );
+  useEffect17(() => {
     const node = rootRef.current;
     if (node === null) return void 0;
     const onKeyDown = (event) => {
-      if (event.defaultPrevented || event.altKey || event.isComposing) return;
-      if (!event.ctrlKey && !event.metaKey) return;
+      if (event.isComposing) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target !== null && target.closest(".xterm") !== null) return;
+      if (event.key === "F8" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        navigateProblem(event.shiftKey ? -1 : 1);
+        return;
+      }
+      if (event.defaultPrevented || event.altKey || event.isComposing) return;
+      if (!event.ctrlKey && !event.metaKey) return;
       const key = typeof event.key === "string" ? event.key.toLowerCase() : "";
       const consume = () => {
         event.preventDefault();
@@ -22561,7 +23042,7 @@ function Workbench({
     };
     node.addEventListener("keydown", onKeyDown, true);
     return () => node.removeEventListener("keydown", onKeyDown, true);
-  }, [sessionId]);
+  }, [sessionId, navigateProblem]);
   const panelMax = Math.max(
     120,
     Math.min(800, Math.round((typeof window !== "undefined" ? window.innerHeight : 800) * 0.6))
@@ -22570,18 +23051,18 @@ function Workbench({
   function renderSidebar() {
     if (workspace.value === null) {
       if (workspace.status === "loading" || workspace.status === "refreshing") {
-        return /* @__PURE__ */ React20.createElement(SidebarNote, null, STRINGS.workspaceLoading);
+        return /* @__PURE__ */ React21.createElement(SidebarNote, null, STRINGS.workspaceLoading);
       }
-      return /* @__PURE__ */ React20.createElement(React20.Fragment, null, /* @__PURE__ */ React20.createElement(SidebarNote, null, STRINGS.workspaceUnavailableBody), /* @__PURE__ */ React20.createElement(SidebarNote, null, STRINGS.workspaceUnavailableHint));
+      return /* @__PURE__ */ React21.createElement(React21.Fragment, null, /* @__PURE__ */ React21.createElement(SidebarNote, null, STRINGS.workspaceUnavailableBody), /* @__PURE__ */ React21.createElement(SidebarNote, null, STRINGS.workspaceUnavailableHint));
     }
     if (session.activeView === "explorer") {
-      return /* @__PURE__ */ React20.createElement(Explorer, { key: sessionId, sessionId, workspace: workspace.value, session });
+      return /* @__PURE__ */ React21.createElement(Explorer, { key: sessionId, sessionId, workspace: workspace.value, session });
     }
     if (session.activeView === "search") {
-      return /* @__PURE__ */ React20.createElement(SearchView, { key: sessionId, sessionId });
+      return /* @__PURE__ */ React21.createElement(SearchView, { key: sessionId, sessionId });
     }
     if (session.activeView === "sourceControl") {
-      return /* @__PURE__ */ React20.createElement(SourceControl, { key: sessionId, sessionId, session });
+      return /* @__PURE__ */ React21.createElement(SourceControl, { key: sessionId, sessionId, session });
     }
     return null;
   }
@@ -22591,6 +23072,9 @@ function Workbench({
     const path = tab?.path;
     const previewable = typeof path === "string" && previewKindForPath(path) !== null;
     const editableFile = tab !== void 0 && tab.kind === "file" && tab.readOnly !== true && tab.binary !== true && tab.tooLarge !== true;
+    const activeLanguage = tab?.kind === "file" ? tab.language ?? languageForPath(tab.path) : "";
+    const activeEditor = getPaneEditor(sessionId, state.activePane);
+    const formattable = editableFile && activeEditor !== null && FORMAT_LANGUAGES.has(activeLanguage);
     const otherIds = state.tabs.filter((candidate) => candidate.pane === state.activePane && candidate.id !== tab?.id).map((candidate) => candidate.id);
     const allIds = state.tabs.map((candidate) => candidate.id);
     const directory = typeof path === "string" ? dirName(path) : "";
@@ -22616,6 +23100,34 @@ function Workbench({
         run: () => {
           if (editableFile) void saveTab(sessionId, tab.id);
         }
+      },
+      {
+        id: "format-document",
+        label: STRINGS.commandFormatDocument,
+        enabled: formattable,
+        run: () => {
+          if (!formattable) return;
+          const action = activeEditor.getAction("editor.action.formatDocument");
+          if (action) void action.run();
+        }
+      },
+      {
+        id: "show-problems",
+        label: STRINGS.commandShowProblems,
+        enabled: true,
+        run: showProblems
+      },
+      {
+        id: "next-problem",
+        label: STRINGS.commandNextProblem,
+        enabled: diagnostics.problems.length > 0,
+        run: () => navigateProblem(1)
+      },
+      {
+        id: "previous-problem",
+        label: STRINGS.commandPreviousProblem,
+        enabled: diagnostics.problems.length > 0,
+        run: () => navigateProblem(-1)
       },
       {
         id: "reveal",
@@ -22754,7 +23266,7 @@ function Workbench({
   const eolText = activeFileForStatus === null ? STRINGS.statusEolLf : activeFileForStatus.eol === "crlf" ? STRINGS.statusEolCrlf : activeFileForStatus.eolMixed === true ? STRINGS.statusEolMixed : STRINGS.statusEolLf;
   const languageText = activeTab !== void 0 && typeof activeTab.path === "string" ? languageLabelForPath(activeTab.path) : STRINGS.statusLanguage;
   const statusTitle = activeTab?.path ?? workspace.value?.displayPath ?? "";
-  return /* @__PURE__ */ React20.createElement(
+  return /* @__PURE__ */ React21.createElement(
     "section",
     {
       ref: rootRef,
@@ -22764,15 +23276,15 @@ function Workbench({
       "aria-label": STRINGS.appName,
       "aria-busy": workspace.status === "loading" || workspace.status === "refreshing"
     },
-    /* @__PURE__ */ React20.createElement("header", { className: "dsh-code-topbar", onPointerDown: onTopbarPointerDown }, /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-brand" }, /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-brandMark" }, /* @__PURE__ */ React20.createElement(BrandIcon, { size: 18 })), /* @__PURE__ */ React20.createElement("span", null, STRINGS.appName)), /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-workspace" }, /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-workspaceName", title: workspace.value?.displayPath }, label.name), label.path !== "" && /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-srOnly" }, label.path), !hidePaths && label.path !== "" && /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-workspacePath", "aria-hidden": "true", title: workspace.value?.displayPath }, label.path)), selectedRepo !== null && repoBranch !== null && /* @__PURE__ */ React20.createElement(
+    /* @__PURE__ */ React21.createElement("header", { className: "dsh-code-topbar", onPointerDown: onTopbarPointerDown }, /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-brand" }, /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-brandMark" }, /* @__PURE__ */ React21.createElement(BrandIcon, { size: 18 })), /* @__PURE__ */ React21.createElement("span", null, STRINGS.appName)), /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-workspace" }, /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-workspaceName", title: workspace.value?.displayPath }, label.name), label.path !== "" && /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-srOnly" }, label.path), !hidePaths && label.path !== "" && /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-workspacePath", "aria-hidden": "true", title: workspace.value?.displayPath }, label.path)), selectedRepo !== null && repoBranch !== null && /* @__PURE__ */ React21.createElement(
       "span",
       {
         className: "dsh-code-topbarBranch",
         title: selectedRepo.detached === true ? t("detachedHeadNotice", { sha: repoOidShort }) : selectedRepo.upstream ? t("upstreamLabel", { upstream: selectedRepo.upstream }) : STRINGS.noUpstream
       },
-      /* @__PURE__ */ React20.createElement(GitBranchIcon, { size: 13 }),
-      /* @__PURE__ */ React20.createElement("span", null, repoBranch)
-    ), selectedRepo !== null && /* @__PURE__ */ React20.createElement(
+      /* @__PURE__ */ React21.createElement(GitBranchIcon, { size: 13 }),
+      /* @__PURE__ */ React21.createElement("span", null, repoBranch)
+    ), selectedRepo !== null && /* @__PURE__ */ React21.createElement(
       "button",
       {
         type: "button",
@@ -22782,7 +23294,7 @@ function Workbench({
         onClick: () => setActiveView(sessionId, "sourceControl")
       },
       t("topbarChanges", { count: changedCount })
-    ), /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-topbarActions" }, /* @__PURE__ */ React20.createElement(
+    ), /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-topbarActions" }, /* @__PURE__ */ React21.createElement(
       "button",
       {
         type: "button",
@@ -22791,9 +23303,9 @@ function Workbench({
         title: session.stale ? STRINGS.refreshStale : STRINGS.refreshWorkspace,
         onClick: refreshManually
       },
-      /* @__PURE__ */ React20.createElement(RefreshIcon, null),
-      session.stale && /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-staleDot", "aria-hidden": "true" })
-    ), /* @__PURE__ */ React20.createElement(
+      /* @__PURE__ */ React21.createElement(RefreshIcon, null),
+      session.stale && /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-staleDot", "aria-hidden": "true" })
+    ), /* @__PURE__ */ React21.createElement(
       "button",
       {
         type: "button",
@@ -22803,8 +23315,8 @@ function Workbench({
         "aria-haspopup": "dialog",
         onClick: () => setSettingsOpen(true)
       },
-      /* @__PURE__ */ React20.createElement(SettingsIcon, null)
-    ), /* @__PURE__ */ React20.createElement(
+      /* @__PURE__ */ React21.createElement(SettingsIcon, null)
+    ), /* @__PURE__ */ React21.createElement(
       "button",
       {
         type: "button",
@@ -22814,8 +23326,8 @@ function Workbench({
         "aria-pressed": sidebarVisible,
         onClick: () => settingsStore.update({ sidebarVisible: !sidebarVisible })
       },
-      /* @__PURE__ */ React20.createElement(SidebarToggleIcon, null)
-    ), /* @__PURE__ */ React20.createElement(
+      /* @__PURE__ */ React21.createElement(SidebarToggleIcon, null)
+    ), /* @__PURE__ */ React21.createElement(
       "button",
       {
         type: "button",
@@ -22825,8 +23337,8 @@ function Workbench({
         "aria-pressed": bottomPanelVisible,
         onClick: () => settingsStore.update({ bottomPanelVisible: !bottomPanelVisible })
       },
-      /* @__PURE__ */ React20.createElement(BottomPanelIcon, null)
-    ), shell === "floating" && typeof onMinimize === "function" && /* @__PURE__ */ React20.createElement(
+      /* @__PURE__ */ React21.createElement(BottomPanelIcon, null)
+    ), shell === "floating" && typeof onMinimize === "function" && /* @__PURE__ */ React21.createElement(
       "button",
       {
         type: "button",
@@ -22835,8 +23347,8 @@ function Workbench({
         title: STRINGS.minimize,
         onClick: onMinimize
       },
-      /* @__PURE__ */ React20.createElement(MinimizeIcon, null)
-    ), showMaximize && !isTab && /* @__PURE__ */ React20.createElement(
+      /* @__PURE__ */ React21.createElement(MinimizeIcon, null)
+    ), showMaximize && !isTab && /* @__PURE__ */ React21.createElement(
       "button",
       {
         type: "button",
@@ -22845,8 +23357,8 @@ function Workbench({
         title: maximized ? STRINGS.restore : STRINGS.maximize,
         onClick: onToggleMaximize
       },
-      maximized ? /* @__PURE__ */ React20.createElement(RestoreIcon, null) : /* @__PURE__ */ React20.createElement(MaximizeIcon, null)
-    ), !isTab && /* @__PURE__ */ React20.createElement(
+      maximized ? /* @__PURE__ */ React21.createElement(RestoreIcon, null) : /* @__PURE__ */ React21.createElement(MaximizeIcon, null)
+    ), !isTab && /* @__PURE__ */ React21.createElement(
       "button",
       {
         type: "button",
@@ -22855,8 +23367,8 @@ function Workbench({
         title: STRINGS.popOut,
         onClick: () => void popOutSafely()
       },
-      /* @__PURE__ */ React20.createElement(PopOutIcon, null)
-    ), isTab && /* @__PURE__ */ React20.createElement("a", { className: "dsh-code-topbarLink", href: "/", title: STRINGS.openChat }, STRINGS.chat), /* @__PURE__ */ React20.createElement(
+      /* @__PURE__ */ React21.createElement(PopOutIcon, null)
+    ), isTab && /* @__PURE__ */ React21.createElement("a", { className: "dsh-code-topbarLink", href: "/", title: STRINGS.openChat }, STRINGS.chat), /* @__PURE__ */ React21.createElement(
       "button",
       {
         type: "button",
@@ -22865,13 +23377,13 @@ function Workbench({
         title: isTab ? STRINGS.closeTab : STRINGS.closeCode,
         onClick: () => void closeWorkbenchSafely()
       },
-      /* @__PURE__ */ React20.createElement(CloseIcon, null)
+      /* @__PURE__ */ React21.createElement(CloseIcon, null)
     ))),
-    workspace.error !== null && /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-banner", role: "alert" }, /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-bannerContent" }, workspace.error.message), /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-bannerActions" }, workspace.error.code === "unauthorized" ? /* @__PURE__ */ React20.createElement("button", { type: "button", className: "dsh-code-button", onClick: () => window.location.reload() }, STRINGS.reloadPage) : /* @__PURE__ */ React20.createElement("button", { type: "button", className: "dsh-code-button", onClick: refreshManually }, STRINGS.retry))),
-    /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-body" }, /* @__PURE__ */ React20.createElement("nav", { className: "dsh-code-activity", "aria-label": STRINGS.activityBarLabel }, VIEW_ORDER.map((viewId) => {
+    workspace.error !== null && /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-banner", role: "alert" }, /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-bannerContent" }, workspace.error.message), /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-bannerActions" }, workspace.error.code === "unauthorized" ? /* @__PURE__ */ React21.createElement("button", { type: "button", className: "dsh-code-button", onClick: () => window.location.reload() }, STRINGS.reloadPage) : /* @__PURE__ */ React21.createElement("button", { type: "button", className: "dsh-code-button", onClick: refreshManually }, STRINGS.retry))),
+    /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-body" }, /* @__PURE__ */ React21.createElement("nav", { className: "dsh-code-activity", "aria-label": STRINGS.activityBarLabel }, VIEW_ORDER.map((viewId) => {
       const item = VIEWS[viewId];
       const Icon = item.Icon;
-      return /* @__PURE__ */ React20.createElement(
+      return /* @__PURE__ */ React21.createElement(
         ActivityButton,
         {
           key: viewId,
@@ -22880,18 +23392,18 @@ function Workbench({
           badge: viewId === "sourceControl" ? changedCount : 0,
           onClick: () => setActiveView(sessionId, viewId)
         },
-        /* @__PURE__ */ React20.createElement(Icon, null)
+        /* @__PURE__ */ React21.createElement(Icon, null)
       );
-    }), /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-activitySpacer" }), /* @__PURE__ */ React20.createElement(ActivityButton, { active: false, label: STRINGS.settings, onClick: () => setSettingsOpen(true) }, /* @__PURE__ */ React20.createElement(SettingsIcon, null))), sidebarVisible && /* @__PURE__ */ React20.createElement(React20.Fragment, null, /* @__PURE__ */ React20.createElement(
+    }), /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-activitySpacer" }), /* @__PURE__ */ React21.createElement(ActivityButton, { active: false, label: STRINGS.settings, onClick: () => setSettingsOpen(true) }, /* @__PURE__ */ React21.createElement(SettingsIcon, null))), sidebarVisible && /* @__PURE__ */ React21.createElement(React21.Fragment, null, /* @__PURE__ */ React21.createElement(
       "aside",
       {
         className: "dsh-code-sidebar",
         style: { width: settings.sidebarWidth },
         "aria-label": STRINGS.sidebarLabel
       },
-      /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-sidebarHeader" }, view.header),
-      /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-sidebarBody", "data-dsh-code-view": session.activeView, tabIndex: -1 }, renderSidebar())
-    ), /* @__PURE__ */ React20.createElement(
+      /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-sidebarHeader" }, view.header),
+      /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-sidebarBody", "data-dsh-code-view": session.activeView, tabIndex: -1 }, renderSidebar())
+    ), /* @__PURE__ */ React21.createElement(
       Resizer,
       {
         orientation: "vertical",
@@ -22903,8 +23415,8 @@ function Workbench({
           settingsStore.update({ sidebarWidth: value }, { persist });
         }
       }
-    )), /* @__PURE__ */ React20.createElement(EditorArea, { sessionId, session, settings })),
-    bottomPanelVisible && /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-bottomPanel", style: { height: panelHeight } }, /* @__PURE__ */ React20.createElement(
+    )), /* @__PURE__ */ React21.createElement(EditorArea, { sessionId, session, settings })),
+    bottomPanelVisible && /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-bottomPanel", style: { height: panelHeight } }, /* @__PURE__ */ React21.createElement(
       Resizer,
       {
         orientation: "horizontal",
@@ -22917,7 +23429,30 @@ function Workbench({
           settingsStore.update({ bottomPanelHeight: value }, { persist });
         }
       }
-    ), /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-bottomPanelHeader" }, /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-bottomPanelTitle" }, STRINGS.bottomPanelTerminal), /* @__PURE__ */ React20.createElement(
+    ), /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-bottomPanelHeader" }, /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-bottomPanelTabs", role: "tablist", "aria-label": STRINGS.bottomPanelViewLabel }, /* @__PURE__ */ React21.createElement(
+      "button",
+      {
+        type: "button",
+        role: "tab",
+        "aria-selected": bottomPanelView === "terminal",
+        className: "dsh-code-bottomPanelTab" + (bottomPanelView === "terminal" ? " is-active" : ""),
+        "data-dsh-code-bottom-tab": "terminal",
+        onClick: () => setBottomPanelView("terminal")
+      },
+      STRINGS.bottomPanelTerminal
+    ), /* @__PURE__ */ React21.createElement(
+      "button",
+      {
+        type: "button",
+        role: "tab",
+        "aria-selected": bottomPanelView === "problems",
+        className: "dsh-code-bottomPanelTab" + (bottomPanelView === "problems" ? " is-active" : ""),
+        "data-dsh-code-bottom-tab": "problems",
+        onClick: () => setBottomPanelView("problems")
+      },
+      /* @__PURE__ */ React21.createElement("span", null, STRINGS.bottomPanelProblems),
+      diagnostics.counts.errors + diagnostics.counts.warnings > 0 && /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-bottomPanelBadge", "aria-hidden": "true" }, diagnostics.counts.errors + diagnostics.counts.warnings)
+    )), /* @__PURE__ */ React21.createElement(
       "button",
       {
         type: "button",
@@ -22926,12 +23461,49 @@ function Workbench({
         title: STRINGS.bottomPanelClose,
         onClick: () => settingsStore.update({ bottomPanelVisible: false })
       },
-      /* @__PURE__ */ React20.createElement(CloseIcon, { size: 14 })
-    )), /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-bottomPanelBody" }, /* @__PURE__ */ React20.createElement(TerminalPanel, { ctx, sessionId }))),
-    /* @__PURE__ */ React20.createElement("footer", { className: "dsh-code-statusbar", "aria-label": STRINGS.statusBarLabel }, /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-statusGroup", title: statusTitle }, /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-statusItem" }, selectedRepo !== null && repoBranch !== null ? repoBranch + (selectedRepo.detached === true && repoOidShort !== "" ? " " + repoOidShort : "") : STRINGS.statusBranchUnknown), selectedRepo !== null && selectedRepo.upstream && /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-statusItem" }, t("upstreamLabel", { upstream: selectedRepo.upstream }), selectedRepo.ahead > 0 || selectedRepo.behind > 0 ? " \xB7 " + t("aheadBehindLabel", { ahead: selectedRepo.ahead, behind: selectedRepo.behind }) : ""), selectedRepo !== null && !selectedRepo.upstream && selectedRepo.detached !== true && /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-statusItem" }, STRINGS.noUpstream)), /* @__PURE__ */ React20.createElement("div", { className: "dsh-code-statusGroup", title: statusTitle }, /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-statusItem" }, positionText), /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-statusItem" }, STRINGS.statusSpaces), /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-statusItem" }, eolText), /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-statusItem" }, STRINGS.statusEncoding), /* @__PURE__ */ React20.createElement("span", { className: "dsh-code-statusItem" }, languageText))),
-    quickOpenOpen && /* @__PURE__ */ React20.createElement(QuickOpen, { sessionId, onClose: () => setQuickOpenOpen(false) }),
-    paletteOpen && /* @__PURE__ */ React20.createElement(Palette, { commands: buildCommands(), onClose: () => setPaletteOpen(false) }),
-    settingsOpen && /* @__PURE__ */ React20.createElement(
+      /* @__PURE__ */ React21.createElement(CloseIcon, { size: 14 })
+    )), /* @__PURE__ */ React21.createElement(
+      "div",
+      {
+        className: "dsh-code-bottomPanelBody",
+        role: "tabpanel",
+        "aria-label": bottomPanelView === "problems" ? STRINGS.bottomPanelProblems : STRINGS.bottomPanelTerminal,
+        "data-dsh-code-bottom-view": bottomPanelView
+      },
+      bottomPanelView === "problems" ? /* @__PURE__ */ React21.createElement(ProblemsPanel, { problems: diagnostics.problems, counts: diagnostics.counts, onSelect: openProblem }) : /* @__PURE__ */ React21.createElement(TerminalPanel, { ctx, sessionId })
+    )),
+    /* @__PURE__ */ React21.createElement("footer", { className: "dsh-code-statusbar", "aria-label": STRINGS.statusBarLabel }, /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-statusGroup", title: statusTitle }, /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-statusItem" }, selectedRepo !== null && repoBranch !== null ? repoBranch + (selectedRepo.detached === true && repoOidShort !== "" ? " " + repoOidShort : "") : STRINGS.statusBranchUnknown), selectedRepo !== null && selectedRepo.upstream && /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-statusItem" }, t("upstreamLabel", { upstream: selectedRepo.upstream }), selectedRepo.ahead > 0 || selectedRepo.behind > 0 ? " \xB7 " + t("aheadBehindLabel", { ahead: selectedRepo.ahead, behind: selectedRepo.behind }) : ""), selectedRepo !== null && !selectedRepo.upstream && selectedRepo.detached !== true && /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-statusItem" }, STRINGS.noUpstream)), /* @__PURE__ */ React21.createElement("div", { className: "dsh-code-statusGroup", title: statusTitle }, /* @__PURE__ */ React21.createElement(
+      "button",
+      {
+        type: "button",
+        className: "dsh-code-statusProblems",
+        "aria-label": t("statusProblemsLabel", {
+          errors: diagnostics.counts.errors,
+          warnings: diagnostics.counts.warnings
+        }),
+        title: STRINGS.statusProblemsTitle,
+        onClick: showProblems
+      },
+      /* @__PURE__ */ React21.createElement(
+        "span",
+        {
+          className: "dsh-code-statusProblemCount dsh-code-statusProblemErrors" + (diagnostics.counts.errors > 0 ? " has-diagnostics" : "")
+        },
+        /* @__PURE__ */ React21.createElement(ErrorIcon, { size: 12 }),
+        diagnostics.counts.errors
+      ),
+      /* @__PURE__ */ React21.createElement(
+        "span",
+        {
+          className: "dsh-code-statusProblemCount dsh-code-statusProblemWarnings" + (diagnostics.counts.warnings > 0 ? " has-diagnostics" : "")
+        },
+        /* @__PURE__ */ React21.createElement(WarningIcon, { size: 12 }),
+        diagnostics.counts.warnings
+      )
+    ), /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-statusItem" }, positionText), /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-statusItem" }, STRINGS.statusSpaces), /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-statusItem" }, eolText), /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-statusItem" }, STRINGS.statusEncoding), /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-statusItem" }, languageText))),
+    quickOpenOpen && /* @__PURE__ */ React21.createElement(QuickOpen, { sessionId, onClose: () => setQuickOpenOpen(false) }),
+    paletteOpen && /* @__PURE__ */ React21.createElement(Palette, { commands: buildCommands(), onClose: () => setPaletteOpen(false) }),
+    settingsOpen && /* @__PURE__ */ React21.createElement(
       SettingsDialog,
       {
         currentPlacement,
@@ -22939,16 +23511,16 @@ function Workbench({
         onApplyPlacement: applyPlacementNow
       }
     ),
-    /* @__PURE__ */ React20.createElement(DialogHost, null)
+    /* @__PURE__ */ React21.createElement(DialogHost, null)
   );
 }
 
 // src/client/components/Toasts.jsx
-var React21 = __toESM(require("react"), 1);
+var React22 = __toESM(require("react"), 1);
 function Toasts() {
   const toasts = useToasts();
   if (toasts.length === 0) return null;
-  return /* @__PURE__ */ React21.createElement(
+  return /* @__PURE__ */ React22.createElement(
     "div",
     {
       className: "dsh-code-toasts dsh-code-scope",
@@ -22956,15 +23528,15 @@ function Toasts() {
       "aria-label": STRINGS.notificationsLabel,
       "aria-live": "polite"
     },
-    toasts.map((toast) => /* @__PURE__ */ React21.createElement(
+    toasts.map((toast) => /* @__PURE__ */ React22.createElement(
       "div",
       {
         key: toast.id,
         className: "dsh-code-toast" + (toast.tone === "error" ? " dsh-code-toast--error" : ""),
         role: toast.tone === "error" ? "alert" : "status"
       },
-      /* @__PURE__ */ React21.createElement("span", { className: "dsh-code-toastText" }, toast.text),
-      toast.action !== null && /* @__PURE__ */ React21.createElement(
+      /* @__PURE__ */ React22.createElement("span", { className: "dsh-code-toastText" }, toast.text),
+      toast.action !== null && /* @__PURE__ */ React22.createElement(
         "button",
         {
           type: "button",
@@ -22976,7 +23548,7 @@ function Toasts() {
         },
         toast.action.label
       ),
-      /* @__PURE__ */ React21.createElement(
+      /* @__PURE__ */ React22.createElement(
         "button",
         {
           type: "button",
@@ -22985,20 +23557,20 @@ function Toasts() {
           title: STRINGS.dismissNotification,
           onClick: () => toastStore.dismiss(toast.id)
         },
-        /* @__PURE__ */ React21.createElement(CloseIcon, { size: 12 })
+        /* @__PURE__ */ React22.createElement(CloseIcon, { size: 12 })
       )
     ))
   );
 }
 
 // src/client/placement.jsx
-var { useEffect: useEffect17, useLayoutEffect: useLayoutEffect2, useRef: useRef16, useState: useState15 } = React22;
+var { useEffect: useEffect18, useLayoutEffect: useLayoutEffect2, useRef: useRef16, useState: useState16 } = React23;
 function useViewportSize() {
-  const [size, setSize] = useState15(() => ({
+  const [size, setSize] = useState16(() => ({
     width: typeof window !== "undefined" ? window.innerWidth : 1280,
     height: typeof window !== "undefined" ? window.innerHeight : 800
   }));
-  useEffect17(() => {
+  useEffect18(() => {
     if (typeof window === "undefined") return void 0;
     const onResize = () => {
       setSize(
@@ -23024,7 +23596,7 @@ function MinimizedFloating({ ctx, sessionId }) {
     const proceed = await prepareCloseWorkbench(sessionId);
     if (proceed) closeWorkbench(ctx);
   };
-  return /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-minimized", "data-dsh-code-minimized": true }, /* @__PURE__ */ React22.createElement(
+  return /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-minimized", "data-dsh-code-minimized": true }, /* @__PURE__ */ React23.createElement(
     "button",
     {
       type: "button",
@@ -23033,9 +23605,9 @@ function MinimizedFloating({ ctx, sessionId }) {
       title: STRINGS.restoreWindow,
       onClick: restoreFloating
     },
-    /* @__PURE__ */ React22.createElement(BrandIcon, { size: 16 }),
-    /* @__PURE__ */ React22.createElement("span", null, STRINGS.appName)
-  ), /* @__PURE__ */ React22.createElement(
+    /* @__PURE__ */ React23.createElement(BrandIcon, { size: 16 }),
+    /* @__PURE__ */ React23.createElement("span", null, STRINGS.appName)
+  ), /* @__PURE__ */ React23.createElement(
     "button",
     {
       type: "button",
@@ -23044,8 +23616,8 @@ function MinimizedFloating({ ctx, sessionId }) {
       title: STRINGS.closeCode,
       onClick: () => void closeSafely()
     },
-    /* @__PURE__ */ React22.createElement(CloseIcon, { size: 14 })
-  ), /* @__PURE__ */ React22.createElement(DialogHost, null));
+    /* @__PURE__ */ React23.createElement(CloseIcon, { size: 14 })
+  ), /* @__PURE__ */ React23.createElement(DialogHost, null));
 }
 function composerRectangle() {
   if (typeof document === "undefined") return null;
@@ -23064,8 +23636,8 @@ function sameRectangle(left, right) {
   return left.x === right.x && left.y === right.y && left.width === right.width && left.height === right.height;
 }
 function useComposerRect(active) {
-  const [rect, setRect] = useState15(() => composerRectangle());
-  useEffect17(() => {
+  const [rect, setRect] = useState16(() => composerRectangle());
+  useEffect18(() => {
     if (!active) return void 0;
     let canceled = false;
     const tick = () => {
@@ -23092,7 +23664,7 @@ function FloatingWindow({ ctx, sessionId, viewport, settings }) {
   const geometry = displayedFloatingGeometry(settings, viewport, composer);
   const bounds = floatingBounds(viewport);
   const dragCleanup = useRef16(null);
-  useEffect17(() => () => dragCleanup.current?.(), []);
+  useEffect18(() => () => dragCleanup.current?.(), []);
   const startMove = (event) => {
     if (event.button !== void 0 && event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest('button,a,input,select,textarea,[role="separator"]')) {
@@ -23232,7 +23804,7 @@ function FloatingWindow({ ctx, sessionId, viewport, settings }) {
     height: geometry.height,
     display: minimized ? "none" : "flex"
   };
-  return /* @__PURE__ */ React22.createElement(React22.Fragment, null, /* @__PURE__ */ React22.createElement(
+  return /* @__PURE__ */ React23.createElement(React23.Fragment, null, /* @__PURE__ */ React23.createElement(
     "div",
     {
       className: "dsh-code-float",
@@ -23240,7 +23812,7 @@ function FloatingWindow({ ctx, sessionId, viewport, settings }) {
       "aria-hidden": minimized ? "true" : void 0,
       style
     },
-    /* @__PURE__ */ React22.createElement(
+    /* @__PURE__ */ React23.createElement(
       Workbench,
       {
         key: sessionId,
@@ -23257,7 +23829,7 @@ function FloatingWindow({ ctx, sessionId, viewport, settings }) {
         onTopbarPointerDown: startMove
       }
     ),
-    /* @__PURE__ */ React22.createElement(
+    /* @__PURE__ */ React23.createElement(
       Resizer,
       {
         orientation: "vertical",
@@ -23269,7 +23841,7 @@ function FloatingWindow({ ctx, sessionId, viewport, settings }) {
         onChange: resizeRight
       }
     ),
-    /* @__PURE__ */ React22.createElement(
+    /* @__PURE__ */ React23.createElement(
       Resizer,
       {
         orientation: "horizontal",
@@ -23281,7 +23853,7 @@ function FloatingWindow({ ctx, sessionId, viewport, settings }) {
         onChange: resizeBottom
       }
     ),
-    /* @__PURE__ */ React22.createElement(
+    /* @__PURE__ */ React23.createElement(
       "div",
       {
         className: "dsh-code-resizeGrip",
@@ -23289,12 +23861,12 @@ function FloatingWindow({ ctx, sessionId, viewport, settings }) {
         title: STRINGS.resizeWindow,
         onPointerDown: startCornerResize
       },
-      /* @__PURE__ */ React22.createElement("svg", { width: "12", height: "12", viewBox: "0 0 12 12", fill: "none", "aria-hidden": "true" }, /* @__PURE__ */ React22.createElement("path", { d: "M11 4 4 11M11 8l-3 3", stroke: "currentColor", strokeWidth: "1.2", strokeLinecap: "round" }))
+      /* @__PURE__ */ React23.createElement("svg", { width: "12", height: "12", viewBox: "0 0 12 12", fill: "none", "aria-hidden": "true" }, /* @__PURE__ */ React23.createElement("path", { d: "M11 4 4 11M11 8l-3 3", stroke: "currentColor", strokeWidth: "1.2", strokeLinecap: "round" }))
     )
   ));
 }
 function FullLayerWorkbench({ ctx, sessionId, shell, currentPlacement, maximized }) {
-  return /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-fullLayer", "data-dsh-code-layer": shell }, /* @__PURE__ */ React22.createElement(
+  return /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-fullLayer", "data-dsh-code-layer": shell }, /* @__PURE__ */ React23.createElement(
     Workbench,
     {
       key: sessionId,
@@ -23312,7 +23884,7 @@ function FullLayerWorkbench({ ctx, sessionId, shell, currentPlacement, maximized
   ));
 }
 function TabError() {
-  return /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-fullLayer", "data-dsh-code-shell": "tab" }, /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-root", "data-dsh-code": true }, /* @__PURE__ */ React22.createElement("header", { className: "dsh-code-topbar" }, /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-brand" }, /* @__PURE__ */ React22.createElement("span", { className: "dsh-code-brandMark" }, /* @__PURE__ */ React22.createElement(BrandIcon, { size: 18 })), /* @__PURE__ */ React22.createElement("span", null, STRINGS.appName)), /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-topbarActions" }, /* @__PURE__ */ React22.createElement("a", { className: "dsh-code-topbarLink", href: "/", title: STRINGS.openChat }, STRINGS.chat), /* @__PURE__ */ React22.createElement(
+  return /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-fullLayer", "data-dsh-code-shell": "tab" }, /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-root", "data-dsh-code": true }, /* @__PURE__ */ React23.createElement("header", { className: "dsh-code-topbar" }, /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-brand" }, /* @__PURE__ */ React23.createElement("span", { className: "dsh-code-brandMark" }, /* @__PURE__ */ React23.createElement(BrandIcon, { size: 18 })), /* @__PURE__ */ React23.createElement("span", null, STRINGS.appName)), /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-topbarActions" }, /* @__PURE__ */ React23.createElement("a", { className: "dsh-code-topbarLink", href: "/", title: STRINGS.openChat }, STRINGS.chat), /* @__PURE__ */ React23.createElement(
     "button",
     {
       type: "button",
@@ -23321,11 +23893,11 @@ function TabError() {
       title: STRINGS.closeTab,
       onClick: closeTabWindow
     },
-    /* @__PURE__ */ React22.createElement(CloseIcon, null)
-  ))), /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-empty" }, /* @__PURE__ */ React22.createElement("span", { className: "dsh-code-editorEmptyIcon" }, /* @__PURE__ */ React22.createElement(CodeFileIcon, { size: 36 })), /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-emptyTitle" }, STRINGS.tabNoSessionTitle), /* @__PURE__ */ React22.createElement("p", { className: "dsh-code-emptyBody" }, STRINGS.tabNoSessionBody), /* @__PURE__ */ React22.createElement("a", { className: "dsh-code-button", href: "/" }, STRINGS.openChat))));
+    /* @__PURE__ */ React23.createElement(CloseIcon, null)
+  ))), /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-empty" }, /* @__PURE__ */ React23.createElement("span", { className: "dsh-code-editorEmptyIcon" }, /* @__PURE__ */ React23.createElement(CodeFileIcon, { size: 36 })), /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-emptyTitle" }, STRINGS.tabNoSessionTitle), /* @__PURE__ */ React23.createElement("p", { className: "dsh-code-emptyBody" }, STRINGS.tabNoSessionBody), /* @__PURE__ */ React23.createElement("a", { className: "dsh-code-button", href: "/" }, STRINGS.openChat))));
 }
 function useScrollLock(active) {
-  useEffect17(() => {
+  useEffect18(() => {
     if (!active || typeof document === "undefined") return void 0;
     const html2 = document.documentElement;
     const body = document.body;
@@ -23340,7 +23912,7 @@ function useScrollLock(active) {
   }, [active]);
 }
 function useClearOpener(active) {
-  useEffect17(() => {
+  useEffect18(() => {
     if (!active || typeof window === "undefined") return;
     try {
       window.opener = null;
@@ -23351,8 +23923,8 @@ function useClearOpener(active) {
 function TabGate({ ctx, sessionId }) {
   useScrollLock(true);
   useClearOpener(true);
-  if (typeof sessionId !== "string" || sessionId.length === 0) return /* @__PURE__ */ React22.createElement(TabError, null);
-  return /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-fullLayer", "data-dsh-code-layer": "tab" }, /* @__PURE__ */ React22.createElement(
+  if (typeof sessionId !== "string" || sessionId.length === 0) return /* @__PURE__ */ React23.createElement(TabError, null);
+  return /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-fullLayer", "data-dsh-code-layer": "tab" }, /* @__PURE__ */ React23.createElement(
     Workbench,
     {
       key: sessionId,
@@ -23374,7 +23946,7 @@ function makeDockTabBody(ctx) {
       const target = ctx.sidebarRight.commandTarget(hostRef.current);
       if (target !== void 0) ctx.sidebarRight.toggleFullscreen(target);
     };
-    return /* @__PURE__ */ React22.createElement("div", { ref: hostRef, className: "dsh-code-scope dsh-code-shellFill" }, /* @__PURE__ */ React22.createElement(
+    return /* @__PURE__ */ React23.createElement("div", { ref: hostRef, className: "dsh-code-scope dsh-code-shellFill" }, /* @__PURE__ */ React23.createElement(
       Workbench,
       {
         key: sessionId,
@@ -23399,9 +23971,9 @@ function makeOverlayHost(ctx) {
     let content = null;
     if (!state.dActive && state.open && typeof state.sessionId === "string") {
       if (state.shell === "floating" && !state.maximized) {
-        content = settings.floating.minimized ? /* @__PURE__ */ React22.createElement(MinimizedFloating, { ctx, sessionId: state.sessionId }) : /* @__PURE__ */ React22.createElement(FloatingWindow, { ctx, sessionId: state.sessionId, viewport, settings });
+        content = settings.floating.minimized ? /* @__PURE__ */ React23.createElement(MinimizedFloating, { ctx, sessionId: state.sessionId }) : /* @__PURE__ */ React23.createElement(FloatingWindow, { ctx, sessionId: state.sessionId, viewport, settings });
       } else if (state.maximized && (state.shell === "floating" || state.shell === "drawer")) {
-        content = /* @__PURE__ */ React22.createElement(
+        content = /* @__PURE__ */ React23.createElement(
           FullLayerWorkbench,
           {
             ctx,
@@ -23412,7 +23984,7 @@ function makeOverlayHost(ctx) {
           }
         );
       } else if (state.shell === "narrow") {
-        content = /* @__PURE__ */ React22.createElement(
+        content = /* @__PURE__ */ React23.createElement(
           FullLayerWorkbench,
           {
             ctx,
@@ -23424,7 +23996,7 @@ function makeOverlayHost(ctx) {
         );
       }
     }
-    return /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-scope" }, /* @__PURE__ */ React22.createElement(Toasts, null), state.dActive ? /* @__PURE__ */ React22.createElement(TabGate, { ctx, sessionId: state.dSessionId }) : content);
+    return /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-scope" }, /* @__PURE__ */ React23.createElement(Toasts, null), state.dActive ? /* @__PURE__ */ React23.createElement(TabGate, { ctx, sessionId: state.dSessionId }) : content);
   };
 }
 function makeBottomHost(ctx) {
@@ -23437,7 +24009,7 @@ function makeBottomHost(ctx) {
     }
     const maximum = Math.max(140, viewport.height - 220);
     const height = Math.min(settings.drawerHeight, maximum);
-    return /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-scope" }, /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-drawerHost", style: { height } }, /* @__PURE__ */ React22.createElement(
+    return /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-scope" }, /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-drawerHost", style: { height } }, /* @__PURE__ */ React23.createElement(
       Resizer,
       {
         orientation: "horizontal",
@@ -23448,7 +24020,7 @@ function makeBottomHost(ctx) {
         label: STRINGS.resizeDrawer,
         onChange: (value, { persist }) => settingsStore.update({ drawerHeight: value }, { persist })
       }
-    ), /* @__PURE__ */ React22.createElement(
+    ), /* @__PURE__ */ React23.createElement(
       Workbench,
       {
         key: state.sessionId,
@@ -23466,16 +24038,16 @@ function makeBottomHost(ctx) {
   };
 }
 function LauncherPage({ ctx, resolveSession }) {
-  const [sessionId] = useState15(() => resolveSession() ?? null);
+  const [sessionId] = useState16(() => resolveSession() ?? null);
   useLayoutEffect2(() => {
     if (typeof sessionId !== "string" || sessionId.length === 0) return;
     openFromSidebar(ctx, sessionId);
     ctx.layout.selectPanel(null);
   }, [ctx, sessionId]);
   if (typeof sessionId !== "string" || sessionId.length === 0) {
-    return /* @__PURE__ */ React22.createElement("section", { className: "dsh-code-launcher dsh-code-scope", "data-dsh-code-launcher": true }, /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-empty" }, /* @__PURE__ */ React22.createElement("span", { className: "dsh-code-editorEmptyIcon" }, /* @__PURE__ */ React22.createElement(CodeFileIcon, { size: 36 })), /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-emptyTitle" }, STRINGS.noSessionTitle), /* @__PURE__ */ React22.createElement("p", { className: "dsh-code-emptyBody" }, STRINGS.noSessionBody), /* @__PURE__ */ React22.createElement("button", { type: "button", className: "dsh-code-button", onClick: () => ctx.layout.selectPanel(null) }, STRINGS.backToChat)));
+    return /* @__PURE__ */ React23.createElement("section", { className: "dsh-code-launcher dsh-code-scope", "data-dsh-code-launcher": true }, /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-empty" }, /* @__PURE__ */ React23.createElement("span", { className: "dsh-code-editorEmptyIcon" }, /* @__PURE__ */ React23.createElement(CodeFileIcon, { size: 36 })), /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-emptyTitle" }, STRINGS.noSessionTitle), /* @__PURE__ */ React23.createElement("p", { className: "dsh-code-emptyBody" }, STRINGS.noSessionBody), /* @__PURE__ */ React23.createElement("button", { type: "button", className: "dsh-code-button", onClick: () => ctx.layout.selectPanel(null) }, STRINGS.backToChat)));
   }
-  return /* @__PURE__ */ React22.createElement("section", { className: "dsh-code-launcher dsh-code-scope", "data-dsh-code-launcher": true, "aria-busy": "true" }, /* @__PURE__ */ React22.createElement("div", { className: "dsh-code-empty" }, /* @__PURE__ */ React22.createElement("span", { className: "dsh-code-editorEmptyIcon" }, /* @__PURE__ */ React22.createElement(BrandIcon, { size: 28 })), /* @__PURE__ */ React22.createElement("p", { className: "dsh-code-emptyBody" }, STRINGS.openingCode)));
+  return /* @__PURE__ */ React23.createElement("section", { className: "dsh-code-launcher dsh-code-scope", "data-dsh-code-launcher": true, "aria-busy": "true" }, /* @__PURE__ */ React23.createElement("div", { className: "dsh-code-empty" }, /* @__PURE__ */ React23.createElement("span", { className: "dsh-code-editorEmptyIcon" }, /* @__PURE__ */ React23.createElement(BrandIcon, { size: 28 })), /* @__PURE__ */ React23.createElement("p", { className: "dsh-code-emptyBody" }, STRINGS.openingCode)));
 }
 
 // src/client/index.jsx
@@ -23498,7 +24070,7 @@ function installStyles() {
   };
 }
 function CodePanelIcon({ size = 16 }) {
-  return /* @__PURE__ */ React23.createElement(BrandIcon, { size });
+  return /* @__PURE__ */ React24.createElement(BrandIcon, { size });
 }
 var inject = ["slots", "sidebarRight", "sidebarRightTabs", "sessions", "layout"];
 function apply2(ctx) {
@@ -23526,7 +24098,7 @@ function apply2(ctx) {
   }, "dsh-code: mounted session tracking");
   const resolveSession = () => typeof lastMountedSession === "string" && lastMountedSession.length > 0 ? lastMountedSession : null;
   function Launcher() {
-    return /* @__PURE__ */ React23.createElement(LauncherPage, { ctx, resolveSession });
+    return /* @__PURE__ */ React24.createElement(LauncherPage, { ctx, resolveSession });
   }
   ctx.effect(
     () => ctx.slots.inject(

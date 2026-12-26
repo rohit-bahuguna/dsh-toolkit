@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { API_METHODS } from '../shared/protocol.js'
-import { languageLabelForPath } from '../shared/language.js'
+import { languageForPath, languageLabelForPath } from '../shared/language.js'
 import { api } from './api.js'
 import { applyPlacement, openTabForSession } from './controller.js'
 import { subscribeFocusRefresh, subscribeWorkspaceEvents } from './events.js'
@@ -13,6 +13,7 @@ import { SearchView } from './components/SearchView.jsx'
 import { SourceControl } from './components/SourceControl.jsx'
 import { EditorArea } from './components/EditorArea.jsx'
 import { TerminalPanel } from './components/TerminalPanel.jsx'
+import { ProblemsPanel } from './components/ProblemsPanel.jsx'
 import { QuickOpen } from './components/QuickOpen.jsx'
 import { Palette } from './components/Palette.jsx'
 import { DialogHost } from './components/DialogHost.jsx'
@@ -20,6 +21,7 @@ import {
   BottomPanelIcon,
   BrandIcon,
   CloseIcon,
+  ErrorIcon,
   ExplorerIcon,
   GitBranchIcon,
   MaximizeIcon,
@@ -30,7 +32,8 @@ import {
   SearchIcon,
   SettingsIcon,
   SidebarToggleIcon,
-  SourceControlIcon
+  SourceControlIcon,
+  WarningIcon
 } from './components/icons.jsx'
 import {
   activeTabOf,
@@ -49,6 +52,7 @@ import {
   copyPathAction,
   newFileFlow,
   newFolderFlow,
+  openFile,
   openFileToSide,
   openPreviewTab,
   prepareCloseWorkbench,
@@ -64,8 +68,12 @@ import { promptDialog } from './dialogs.js'
 import { dirName } from './paths.js'
 import { previewKindForPath } from './preview-types.js'
 import { useEditorPosition } from './editor-status.js'
+import { useEditorProblems } from './diagnostics.js'
+import { getPaneEditor } from './editor-registry.js'
 
 const { useCallback, useEffect, useRef, useState } = React
+
+const FORMAT_LANGUAGES = new Set(['javascript', 'typescript', 'json', 'css', 'scss', 'less', 'html'])
 
 /**
  * Load workspace.info for one session. Refreshes on window focus while the
@@ -218,8 +226,12 @@ export function Workbench({
   const [quickOpenOpen, setQuickOpenOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const rootRef = useRef(null)
+  const [bottomPanelView, setBottomPanelView] = useState('terminal')
   const activeTab = activeTabOf(session, session.activePane)
   const activePosition = useEditorPosition(sessionId, session.activePane, activeTab?.id)
+  const diagnostics = useEditorProblems(session.tabs)
+  const diagnosticsRef = useRef(diagnostics)
+  diagnosticsRef.current = diagnostics
 
   const selectedRepo = selectedRepoOf(session)
   const changedCount = changedFileCount(selectedRepo)
@@ -321,14 +333,79 @@ export function Workbench({
     return Boolean(await apply())
   }
 
+  const openProblem = useCallback(
+    (problem) => {
+      void openFile(sessionId, problem.path, { line: problem.line, column: problem.column })
+    },
+    [sessionId]
+  )
+
+  const showProblems = useCallback(() => {
+    settingsStore.update({ bottomPanelVisible: true })
+    setBottomPanelView('problems')
+    window.setTimeout(() => {
+      const root = rootRef.current
+      const target =
+        root?.querySelector('.dsh-code-problemRow') ?? root?.querySelector('[data-dsh-code-bottom-tab="problems"]')
+      if (target instanceof HTMLElement) target.focus()
+    }, 0)
+  }, [])
+
+  const navigateProblem = useCallback(
+    (direction) => {
+      const list = diagnosticsRef.current.problems
+      if (list.length === 0) return
+      const state = getSessionState(sessionId)
+      const active = activeTabOf(state, state.activePane)
+      const activePath = active !== undefined && active.kind === 'file' ? active.path : null
+      const editor = getPaneEditor(sessionId, state.activePane)
+      const position = editor?.getPosition?.() ?? null
+      const line = position?.lineNumber ?? 1
+      const column = position?.column ?? 1
+      let target = null
+      if (direction > 0) {
+        target =
+          activePath === null
+            ? list[0]
+            : (list.find(
+                (problem) =>
+                  problem.path > activePath ||
+                  (problem.path === activePath &&
+                    (problem.line > line || (problem.line === line && problem.column > column)))
+              ) ?? list[0])
+      } else if (activePath === null) {
+        target = list[list.length - 1]
+      } else {
+        for (const problem of list) {
+          if (
+            problem.path < activePath ||
+            (problem.path === activePath && (problem.line < line || (problem.line === line && problem.column < column)))
+          ) {
+            target = problem
+          }
+        }
+        if (target === null) target = list[list.length - 1]
+      }
+      if (target !== null) void openFile(sessionId, target.path, { line: target.line, column: target.column })
+    },
+    [sessionId]
+  )
+
   useEffect(() => {
     const node = rootRef.current
     if (node === null) return undefined
     const onKeyDown = (event) => {
-      if (event.defaultPrevented || event.altKey || event.isComposing) return
-      if (!event.ctrlKey && !event.metaKey) return
+      if (event.isComposing) return
       const target = event.target instanceof Element ? event.target : null
       if (target !== null && target.closest('.xterm') !== null) return
+      if (event.key === 'F8' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault()
+        event.stopPropagation()
+        navigateProblem(event.shiftKey ? -1 : 1)
+        return
+      }
+      if (event.defaultPrevented || event.altKey || event.isComposing) return
+      if (!event.ctrlKey && !event.metaKey) return
       const key = typeof event.key === 'string' ? event.key.toLowerCase() : ''
       const consume = () => {
         event.preventDefault()
@@ -382,7 +459,7 @@ export function Workbench({
     }
     node.addEventListener('keydown', onKeyDown, true)
     return () => node.removeEventListener('keydown', onKeyDown, true)
-  }, [sessionId])
+  }, [sessionId, navigateProblem])
 
   const panelMax = Math.max(
     120,
@@ -421,6 +498,9 @@ export function Workbench({
     const previewable = typeof path === 'string' && previewKindForPath(path) !== null
     const editableFile =
       tab !== undefined && tab.kind === 'file' && tab.readOnly !== true && tab.binary !== true && tab.tooLarge !== true
+    const activeLanguage = tab?.kind === 'file' ? (tab.language ?? languageForPath(tab.path)) : ''
+    const activeEditor = getPaneEditor(sessionId, state.activePane)
+    const formattable = editableFile && activeEditor !== null && FORMAT_LANGUAGES.has(activeLanguage)
     const otherIds = state.tabs
       .filter((candidate) => candidate.pane === state.activePane && candidate.id !== tab?.id)
       .map((candidate) => candidate.id)
@@ -448,6 +528,34 @@ export function Workbench({
         run: () => {
           if (editableFile) void saveTab(sessionId, tab.id)
         }
+      },
+      {
+        id: 'format-document',
+        label: STRINGS.commandFormatDocument,
+        enabled: formattable,
+        run: () => {
+          if (!formattable) return
+          const action = activeEditor.getAction('editor.action.formatDocument')
+          if (action) void action.run()
+        }
+      },
+      {
+        id: 'show-problems',
+        label: STRINGS.commandShowProblems,
+        enabled: true,
+        run: showProblems
+      },
+      {
+        id: 'next-problem',
+        label: STRINGS.commandNextProblem,
+        enabled: diagnostics.problems.length > 0,
+        run: () => navigateProblem(1)
+      },
+      {
+        id: 'previous-problem',
+        label: STRINGS.commandPreviousProblem,
+        enabled: diagnostics.problems.length > 0,
+        run: () => navigateProblem(-1)
       },
       {
         id: 'reveal',
@@ -829,7 +937,33 @@ export function Workbench({
             }}
           />
           <div className="dsh-code-bottomPanelHeader">
-            <span className="dsh-code-bottomPanelTitle">{STRINGS.bottomPanelTerminal}</span>
+            <div className="dsh-code-bottomPanelTabs" role="tablist" aria-label={STRINGS.bottomPanelViewLabel}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={bottomPanelView === 'terminal'}
+                className={'dsh-code-bottomPanelTab' + (bottomPanelView === 'terminal' ? ' is-active' : '')}
+                data-dsh-code-bottom-tab="terminal"
+                onClick={() => setBottomPanelView('terminal')}
+              >
+                {STRINGS.bottomPanelTerminal}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={bottomPanelView === 'problems'}
+                className={'dsh-code-bottomPanelTab' + (bottomPanelView === 'problems' ? ' is-active' : '')}
+                data-dsh-code-bottom-tab="problems"
+                onClick={() => setBottomPanelView('problems')}
+              >
+                <span>{STRINGS.bottomPanelProblems}</span>
+                {diagnostics.counts.errors + diagnostics.counts.warnings > 0 && (
+                  <span className="dsh-code-bottomPanelBadge" aria-hidden="true">
+                    {diagnostics.counts.errors + diagnostics.counts.warnings}
+                  </span>
+                )}
+              </button>
+            </div>
             <button
               type="button"
               className="dsh-code-iconButton"
@@ -840,8 +974,17 @@ export function Workbench({
               <CloseIcon size={14} />
             </button>
           </div>
-          <div className="dsh-code-bottomPanelBody">
-            <TerminalPanel ctx={ctx} sessionId={sessionId} />
+          <div
+            className="dsh-code-bottomPanelBody"
+            role="tabpanel"
+            aria-label={bottomPanelView === 'problems' ? STRINGS.bottomPanelProblems : STRINGS.bottomPanelTerminal}
+            data-dsh-code-bottom-view={bottomPanelView}
+          >
+            {bottomPanelView === 'problems' ? (
+              <ProblemsPanel problems={diagnostics.problems} counts={diagnostics.counts} onSelect={openProblem} />
+            ) : (
+              <TerminalPanel ctx={ctx} sessionId={sessionId} />
+            )}
           </div>
         </div>
       )}
@@ -866,6 +1009,35 @@ export function Workbench({
           )}
         </div>
         <div className="dsh-code-statusGroup" title={statusTitle}>
+          <button
+            type="button"
+            className="dsh-code-statusProblems"
+            aria-label={t('statusProblemsLabel', {
+              errors: diagnostics.counts.errors,
+              warnings: diagnostics.counts.warnings
+            })}
+            title={STRINGS.statusProblemsTitle}
+            onClick={showProblems}
+          >
+            <span
+              className={
+                'dsh-code-statusProblemCount dsh-code-statusProblemErrors' +
+                (diagnostics.counts.errors > 0 ? ' has-diagnostics' : '')
+              }
+            >
+              <ErrorIcon size={12} />
+              {diagnostics.counts.errors}
+            </span>
+            <span
+              className={
+                'dsh-code-statusProblemCount dsh-code-statusProblemWarnings' +
+                (diagnostics.counts.warnings > 0 ? ' has-diagnostics' : '')
+              }
+            >
+              <WarningIcon size={12} />
+              {diagnostics.counts.warnings}
+            </span>
+          </button>
           <span className="dsh-code-statusItem">{positionText}</span>
           <span className="dsh-code-statusItem">{STRINGS.statusSpaces}</span>
           <span className="dsh-code-statusItem">{eolText}</span>

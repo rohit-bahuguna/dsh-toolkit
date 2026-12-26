@@ -325,6 +325,52 @@ export const CSS = `
   color: var(--dsh-code-text-secondary);
   text-transform: uppercase;
 }
+.dsh-code-bottomPanelTabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 100%;
+  min-width: 0;
+}
+.dsh-code-bottomPanelTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--dsh-code-text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.dsh-code-bottomPanelTab:hover {
+  color: var(--dsh-code-text);
+  background: var(--dsh-code-hover);
+}
+.dsh-code-bottomPanelTab.is-active {
+  color: var(--dsh-code-text);
+  border-bottom-color: var(--dsh-code-accent);
+}
+.dsh-code-bottomPanelBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsh-code-accent) 16%, transparent);
+  color: var(--dsh-code-text);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
 .dsh-code-bottomPanelBody {
   flex: 1 1 auto;
   display: flex;
@@ -335,6 +381,111 @@ export const CSS = `
   color: var(--dsh-code-text-tertiary);
   font-size: 12px;
   text-align: center;
+}
+.dsh-code-problems {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--dsh-code-text);
+  text-align: left;
+}
+.dsh-code-problemsSummary {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--dsh-code-border-soft);
+  color: var(--dsh-code-text-secondary);
+  font-size: 11px;
+}
+.dsh-code-problemList {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 0;
+  overflow: auto;
+  list-style: none;
+}
+.dsh-code-problemItem {
+  margin: 0;
+}
+.dsh-code-problemRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--dsh-code-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dsh-code-problemRow:hover {
+  background: var(--dsh-code-hover);
+}
+.dsh-code-problemSeverity {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--dsh-code-text-secondary);
+}
+.dsh-code-problemRow-error .dsh-code-problemSeverity {
+  color: var(--dsh-code-danger);
+}
+.dsh-code-problemRow-warning .dsh-code-problemSeverity {
+  color: var(--dsh-code-warning);
+}
+.dsh-code-problemContent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dsh-code-problemMessage {
+  font-size: 12px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.dsh-code-problemMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--dsh-code-text-tertiary);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.dsh-code-problemPath {
+  font-family: var(--dsh-code-mono);
+}
+.dsh-code-problemPosition,
+.dsh-code-problemSource,
+.dsh-code-problemCode {
+  white-space: nowrap;
+}
+.dsh-code-problemSource,
+.dsh-code-problemCode {
+  color: var(--dsh-code-text-secondary);
+}
+.dsh-code-problemsEmpty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  color: var(--dsh-code-text-tertiary);
+  font-size: 12px;
+  text-align: center;
+}
+.dsh-code-problemsNote {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-top: 1px solid var(--dsh-code-border-soft);
+  color: var(--dsh-code-text-tertiary);
+  font-size: 11px;
 }
 
 .dsh-code-statusbar {
@@ -353,6 +504,35 @@ export const CSS = `
 .dsh-code-statusGroup { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .dsh-code-statusItem { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsh-code-statusPath { max-width: 280px; }
+.dsh-code-statusProblems {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsh-code-text-tertiary);
+  font: inherit;
+  cursor: pointer;
+}
+.dsh-code-statusProblems:hover {
+  background: var(--dsh-code-hover);
+  color: var(--dsh-code-text);
+}
+.dsh-code-statusProblemCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.dsh-code-statusProblemErrors.has-diagnostics {
+  color: var(--dsh-code-danger);
+}
+.dsh-code-statusProblemWarnings.has-diagnostics {
+  color: var(--dsh-code-warning);
+}
 
 .dsh-code-empty {
   display: flex;

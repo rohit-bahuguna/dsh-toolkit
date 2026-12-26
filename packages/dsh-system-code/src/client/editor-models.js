@@ -7,7 +7,7 @@ export function modelEntry(tabId) {
   return entries.get(tabId)
 }
 
-export function ensureFileModel(tab, monaco) {
+export function ensureFileModel(sessionId, tab, monaco) {
   const existing = entries.get(tab.id)
   if (existing !== undefined) {
     existing.pendingDispose = false
@@ -18,7 +18,7 @@ export function ensureFileModel(tab, monaco) {
     .split('/')
     .map((segment) => encodeURIComponent(segment))
     .join('/')
-  const uri = monaco.Uri.parse('inmemory://dsh-code/' + tab.id + '/' + path)
+  const uri = monaco.Uri.parse('inmemory://dsh-code/' + encodeURIComponent(sessionId) + '/' + path)
   const model = monaco.editor.createModel(tab.content ?? '', language, uri)
   model.setEOL(monaco.editor.EndOfLineSequence.LF)
   const entry = {

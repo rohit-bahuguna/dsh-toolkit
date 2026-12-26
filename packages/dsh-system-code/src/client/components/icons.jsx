@@ -264,6 +264,24 @@ export function WarningIcon({ size = 16 }) {
   )
 }
 
+export function ErrorIcon({ size = 16 }) {
+  return (
+    <Svg size={size}>
+      <circle cx="8" cy="8" r="5.7" />
+      <path d="M8 4.7v3.8M8 11v.2" />
+    </Svg>
+  )
+}
+
+export function InfoIcon({ size = 16 }) {
+  return (
+    <Svg size={size}>
+      <circle cx="8" cy="8" r="5.7" />
+      <path d="M8 7.1v3.7M8 4.8v.2" />
+    </Svg>
+  )
+}
+
 export function TerminalIcon({ size = 16 }) {
   return (
     <Svg size={size}>

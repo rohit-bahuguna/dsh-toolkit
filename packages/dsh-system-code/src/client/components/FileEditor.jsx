@@ -7,6 +7,7 @@ import { updateTab } from '../session.js'
 import { isOfficePath, previewKindForPath } from '../preview-types.js'
 import { loadMonaco, watchMonacoTheme, MONACO_FONT_FAMILY } from '../monaco.js'
 import { attachModel, detachModel, ensureFileModel, modelEntry } from '../editor-models.js'
+import { clearPaneEditor, setPaneEditor } from '../editor-registry.js'
 import { setEditorPosition } from '../editor-status.js'
 import { CodeFileIcon, WarningIcon } from './icons.jsx'
 
@@ -71,6 +72,7 @@ function MonacoFileEditor({ sessionId, pane, tab, settings }) {
       model: null
     })
     editorRef.current = editor
+    setPaneEditor(sessionId, pane, editor)
     const contentDisposable = editor.onDidChangeModelContent(() => {
       const tabId = currentTabIdRef.current
       if (tabId !== null) syncTabDirty(sessionId, tabId)
@@ -94,6 +96,7 @@ function MonacoFileEditor({ sessionId, pane, tab, settings }) {
         detachModel(tabId)
         currentTabIdRef.current = null
       }
+      clearPaneEditor(sessionId, pane, editor)
       contentDisposable.dispose()
       cursorDisposable.dispose()
       editor.dispose()
@@ -124,7 +127,7 @@ function MonacoFileEditor({ sessionId, pane, tab, settings }) {
         }
       }
     }
-    const entry = ensureFileModel(tab, monaco)
+    const entry = ensureFileModel(sessionId, tab, monaco)
     editor.setModel(entry.model)
     currentTabIdRef.current = tab.id
     if (previousId !== null) detachModel(previousId)

@@ -42,6 +42,8 @@ test('required English empty states and settings copy exist verbatim', () => {
   )
   assert.equal(STRINGS.placementDefaultHint, 'Default: Right-side dock')
   assert.equal(STRINGS.sidebarEntryLabel, 'Code')
+  assert.equal(STRINGS.bottomPanelProblems, 'Problems')
+  assert.equal(STRINGS.problemsEmpty, 'No problems were detected in open files.')
 })
 
 test('settings dialogs describe only placements A to D', () => {

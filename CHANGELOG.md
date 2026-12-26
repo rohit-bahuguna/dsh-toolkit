@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [dsh-system-code 0.2.0] - 2026-12-26
+
+### Added
+
+- `dsh-system-code`: built-in language intelligence from local Monaco workers for JavaScript/TypeScript, JSON, CSS/SCSS/Less and HTML, including JavaScript/TypeScript compiler settings and cross-file resolution among open files.
+- `dsh-system-code`: a Problems tab in the bottom panel with error/warning counts, click-to-open diagnostics, F8/Shift+F8 navigation, status-bar counts and a Show Problems command.
+- `dsh-system-code`: Format Document for JavaScript/TypeScript, JSON, CSS/SCSS/Less and HTML files via the command palette, with Shift+Alt+F listed in settings.
+
+### Changed
+
+- `dsh-system-code`: open-file Monaco models now use session-scoped URIs so the TypeScript worker resolves relative imports across open tabs; diagnostics, navigation and formatting remain local to the extension and open files.
+
 ## [dsh-system-code 0.1.2] - 2026-12-26
 
 ### Fixed

@@ -130,21 +130,31 @@ events, and a browser half that renders the workbench in four placement shells.
   and below A and C use a full-height layer with Close and Open in new tab controls.
   Placement switching, pop-out and tab creation ask the shared dirty-draft flow first.
 - `src/client/app.jsx` is the workbench: top bar, activity bar, Explorer/Search/Source
-  Control views, editor area, bottom terminal panel, status bar, toasts, context menus,
-  Quick Open, Command Palette and dialogs. Keyboard shortcuts are captured at the
+  Control views, editor area, bottom Terminal/Problems panels, status bar, toasts, context
+  menus, Quick Open, Command Palette and dialogs. Keyboard shortcuts are captured at the
   workbench root; Ctrl/Cmd+B toggles the sidebar, Ctrl/Cmd+J the bottom panel,
   Ctrl/Cmd+P Quick Open, Ctrl/Cmd+Shift+P the palette, Ctrl/Cmd+S saves, Ctrl/Cmd+G goes
-  to a line (Monaco handles it while the editor is focused) and Ctrl/Cmd+Shift+G focuses
-  Source Control. F7/Shift+F7 move through diff changes.
+  to a line (Monaco handles it while the editor is focused), Ctrl/Cmd+Shift+G focuses
+  Source Control, F8/Shift+F8 move through diagnostics and F7/Shift+F7 through diff
+  changes. Status-bar error/warning counts and the Show Problems, Format Document and
+  next/previous problem commands use the active editor and diagnostics state.
 - `src/client/session.js` is the per-session store for tabs, per-pane active tabs, split
   layout, stale flags, repository selection and commit message. Document flows in
   `src/client/documents.js` open files, diffs, commit detail and previews, close dirty
   tabs safely, refresh open tabs/diffs/previews after invalidation and handle save
   conflicts with explicit Overwrite/Reload/Cancel choices. `src/client/editor-models.js`
   caches one Monaco model per tab and tracks saved versions so drafts survive tab and
-  placement changes; `src/client/editor-status.js` exposes cursor positions.
-- `src/client/monaco.js` loads the local AMD bundle and workers, follows the DSH
-  light/dark theme and sets the shared font. `src/client/markdown.js` renders with marked,
+  placement changes. Model URIs are scoped by session so the TypeScript worker can resolve
+  relative imports across open tabs; `src/client/editor-status.js` exposes cursor positions
+  and `src/client/editor-registry.js` exposes the mounted pane editor to commands.
+- `src/client/monaco.js` loads the local AMD bundle and language workers, configures
+  JavaScript/TypeScript compiler options (JSX, allowJs, ESNext modules and Node module
+  resolution), JSON validation and the DSH light/dark theme, and sets the shared font.
+  `src/shared/problems.js` normalizes marker severities, locations and ordering;
+  `src/client/diagnostics.js` collects markers for open file models and refreshes on
+  Monaco marker changes. The Problems panel and status bar consume that state.
+  Monaco language workers (`typescript`, `json`, `css`, `html`) are served from the
+  same local Monaco package as the editor and never from a CDN. `src/client/markdown.js` renders with marked,
   escapes raw HTML, blocks external images, routes local images through the authenticated
   preview endpoint and sanitizes with DOMPurify. `src/client/git.js` and
   `src/client/git-actions.js` implement Source Control state, history, branches and sync.
@@ -173,6 +183,10 @@ events, and a browser half that renders the workbench in four placement shells.
 - All client-visible copy is English and lives in `src/client/strings.js`; a test rejects
   CJK characters in client, host and shared source. The shell uses DSH theme tokens for
   light and dark surfaces. No CDN or external network asset is used by the workbench.
+- Language intelligence comes from Monaco's built-in browser workers for JavaScript/
+  TypeScript, JSON, CSS/SCSS/Less and HTML. Diagnostics are collected for open file models
+  only; project-wide indexing, external language servers (LSP) and a debugger are not part
+  of this increment.
 
 ## Build and release
 

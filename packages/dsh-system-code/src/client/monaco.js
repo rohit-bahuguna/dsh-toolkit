@@ -31,6 +31,43 @@ export function watchMonacoTheme(monaco) {
 }
 
 /** Load the local Monaco AMD assets and workers. No CDN is used. */
+function configureLanguageServices(monaco) {
+  const typescript = monaco.languages?.typescript
+  if (typescript !== undefined && typescript !== null) {
+    const compilerOptions = {
+      target: typescript.ScriptTarget.ES2020,
+      module: typescript.ModuleKind.ESNext,
+      moduleResolution: typescript.ModuleResolutionKind.NodeJs,
+      jsx: typescript.JsxEmit.React,
+      allowJs: true,
+      checkJs: false,
+      allowNonTsExtensions: true,
+      allowSyntheticDefaultImports: true,
+      esModuleInterop: true,
+      resolveJsonModule: true,
+      skipLibCheck: true
+    }
+    typescript.typescriptDefaults.setCompilerOptions(compilerOptions)
+    typescript.javascriptDefaults.setCompilerOptions({ ...compilerOptions })
+    typescript.typescriptDefaults.setDiagnosticsOptions({
+      noSyntaxValidation: false,
+      noSemanticValidation: false,
+      onlyVisible: false
+    })
+    typescript.javascriptDefaults.setDiagnosticsOptions({
+      noSyntaxValidation: false,
+      noSemanticValidation: false,
+      onlyVisible: false
+    })
+    typescript.typescriptDefaults.setEagerModelSync(true)
+    typescript.javascriptDefaults.setEagerModelSync(true)
+  }
+  const json = monaco.languages?.json
+  if (json !== undefined && json !== null) {
+    json.jsonDefaults.setDiagnosticsOptions({ validate: true, allowComments: false, schemas: [] })
+  }
+}
+
 export function loadMonaco() {
   if (typeof window === 'undefined') {
     return Promise.reject(new Error(STRINGS.editorLoadError))
@@ -69,7 +106,10 @@ export function loadMonaco() {
           ['vs/editor/editor.main'],
           () => {
             if (window.monaco === undefined) fail()
-            else finish(window.monaco)
+            else {
+              configureLanguageServices(window.monaco)
+              finish(window.monaco)
+            }
           },
           fail
         )
