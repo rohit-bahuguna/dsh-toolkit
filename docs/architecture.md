@@ -61,15 +61,129 @@ All filesystem work uses Node built-ins with the Harness process user's permissi
 
 The Files plugin's terminal button calls the optional Terminal bridge described above instead of dispatching DOM events directly in new releases. If Terminal is not installed the button is not rendered.
 
+## DSH System Code
+
+DSH Code is a workbench for the active chat session's workspace. It has a Host half for
+workspace-confined files, search, Git, previews, local editor assets and invalidation
+events, and a browser half that renders the workbench in four placement shells.
+
+### Host half
+
+- `index.js` re-exports `src/host/index.js`. The plugin injects `connection` and optionally
+  consumes `webServer` through `ctx.inject` to serve asset, preview and event streams.
+- JSON methods are registered with `ctx.connection.fetch.register` on the owner-only
+  connection fetch channel under `/api/dsh-code/<method>`. DSH 0.2.2-rc.5 mounts the Fetch
+  registry below `/api`, so the browser calls `/api/dsh-code/<method>`. Methods cover
+  workspace info; filesystem listing/read/save/create/mkdir/rename/delete/find; search
+  query/replace; and Git status/diff/stage/unstage/discard/commit/log/show/branches/
+  branch-create/branch-switch/fetch/pull/push. Every request uses a streaming JSON body
+  capped at 4 MiB and returns the shared success/error envelope from `src/host/wire.js`.
+- Streaming routes are registered on the optional Web server and gated per request by
+  `ctx.connection.admit(req)` with owner-only admission: `GET /dsh-code/events` (SSE
+  invalidations), `/dsh-code/monaco/*` and `/dsh-code/pdfjs/*` (local editor and PDF
+  viewer assets), `GET /dsh-code/preview/file`, `GET /dsh-code/download`, and
+  `POST /dsh-code/upload` (streaming, 100 MiB cap, overwrite confirmation). The SSE route
+  closes per-client watchers on disconnect and when the plugin disposes.
+- `src/host/workspace.js` resolves the workspace host-side. A live session prefers DSH's
+  effective working directory; an inactive session falls back to its persisted header. A
+  missing, unreadable or non-directory workspace returns `workspace-unavailable`.
+- `src/host/paths.js` and `src/host/walk.js` enforce workspace confinement. Paths reject
+  traversal, absolute paths, backslashes, NUL bytes and symlink escapes; writes reject
+  workspace-root targets and symlink destinations; the fixed ignore list hides
+  `node_modules`, `dist`, `build`, `.next`, `coverage`, `.cache` and `.git` while
+  allowing hidden files such as `.env` (except Git internals). Directory listing,
+  recursive find and search caps live in `src/shared/protocol.js`.
+- `src/host/files.js`, `src/host/search.js` and `src/host/wire.js` implement listing,
+  revision-checked saves and replacements, create/rename/delete/find, streaming uploads
+  and downloads, and error mapping. Revisions preserve BOM, CRLF/LF endings and file mode
+  where a save does not change them. Unexpected host errors are logged server-side and
+  never leak raw messages to the browser.
+- `src/host/git.js` runs Git as argument arrays (no shell) with local and network
+  timeouts, output caps and a sanitized remote-path mapping. `src/shared/git-status.js`
+  parses porcelain v2 into staged/unstaged/conflict/untracked groups. Status and diff map
+  workspace paths through the repository root, discover nested repositories and use an
+  outer repository when the workspace is a subdirectory. Stage/commit refuse changes
+  outside the workspace; unstage uses `git reset -q HEAD --`; branch switching refuses a
+  dirty tree; pull is fast-forward only; fetch/pull/push never expose credentials.
+- `src/host/http.js`, `src/host/assets.js`, `src/host/previews.js`,
+  `src/host/events.js` and `src/host/pdf-viewer.html` implement authentication helpers,
+  local Monaco/PDF.js assets, previews, streaming and recursive debounced file events.
+  Monaco and PDF.js assets are served only from their packaged `vs/` and viewer/build/
+  cmaps/standard-fonts/image-decoder directories; the PDF viewer uses a nonce-based CSP.
+  Previews are limited to images, SVG and PDF, with sandboxed CSP and `nosniff`; Markdown
+  is rendered in the browser and sanitized.
+- Runtime npm dependencies are `monaco-editor` and `pdfjs-dist` on the Host. `marked`,
+  `DOMPurify`, `@xterm/xterm` and `@xterm/addon-fit` are dev dependencies bundled into
+  `client.js`; React and ReactDOM remain external and come from DSH's browser loader.
+
+### Client half
+
+- `src/client/index.jsx` registers the Code sidebar panel, an official right-sidebar tab
+  type, a full-workbench overlay, a bottom-slot drawer and the workspace launcher. It
+  injects DSH's slots, sidebar/right-sidebar and layout services, the session controller,
+  the sidebar terminal bridge and the terminal controller, and initializes terminal tab
+  retention for the bottom panel.
+- `src/client/placement.jsx` provides the four shells from one shared workbench: A through
+  the official right-sidebar tab, B as a fixed floating frame with drag, edge/corner
+  resize and a minimize/restore pill, C in DSH's public `shell.bottom` slot, and D as a
+  full-viewport layer driven by `?dsh-code=open&session=<id>&tab=1`. At widths of 1024 px
+  and below A and C use a full-height layer with Close and Open in new tab controls.
+  Placement switching, pop-out and tab creation ask the shared dirty-draft flow first.
+- `src/client/app.jsx` is the workbench: top bar, activity bar, Explorer/Search/Source
+  Control views, editor area, bottom terminal panel, status bar, toasts, context menus,
+  Quick Open, Command Palette and dialogs. Keyboard shortcuts are captured at the
+  workbench root; Ctrl/Cmd+B toggles the sidebar, Ctrl/Cmd+J the bottom panel,
+  Ctrl/Cmd+P Quick Open, Ctrl/Cmd+Shift+P the palette, Ctrl/Cmd+S saves, Ctrl/Cmd+G goes
+  to a line (Monaco handles it while the editor is focused) and Ctrl/Cmd+Shift+G focuses
+  Source Control. F7/Shift+F7 move through diff changes.
+- `src/client/session.js` is the per-session store for tabs, per-pane active tabs, split
+  layout, stale flags, repository selection and commit message. Document flows in
+  `src/client/documents.js` open files, diffs, commit detail and previews, close dirty
+  tabs safely, refresh open tabs/diffs/previews after invalidation and handle save
+  conflicts with explicit Overwrite/Reload/Cancel choices. `src/client/editor-models.js`
+  caches one Monaco model per tab and tracks saved versions so drafts survive tab and
+  placement changes; `src/client/editor-status.js` exposes cursor positions.
+- `src/client/monaco.js` loads the local AMD bundle and workers, follows the DSH
+  light/dark theme and sets the shared font. `src/client/markdown.js` renders with marked,
+  escapes raw HTML, blocks external images, routes local images through the authenticated
+  preview endpoint and sanitizes with DOMPurify. `src/client/git.js` and
+  `src/client/git-actions.js` implement Source Control state, history, branches and sync.
+  `src/client/terminal-retention.js` merges the bottom panel's terminal tabs with the
+  official sidebar terminal's retained tabs.
+- `src/client/events.js` subscribes to `/dsh-code/events` and refreshes on focus. On an
+  SSE failure it falls back to five-second polling, retries SSE with exponential backoff
+  and returns to SSE (and stops polling) after reconnect. With auto refresh off, events only
+  mark the workbench stale until the user refreshes. Effects clean up SSE watchers and
+  timers when the workbench unmounts (closed tab, hidden floating window, closed workbench),
+  and the subscription pauses while the browser document is hidden.
+- `src/client/settings.js` owns browser-local settings and geometry. File operations,
+  search, diffs and Git actions follow the current view's state; clean open tabs refresh
+  after invalidations, while dirty drafts and conflict states are protected.
+
+### Settings, limits and compatibility
+
+- Settings persist under `dsh-code:settings:v1`: placement (`dock` default, `floating`,
+  `drawer`, `tab`), diff style (`auto`/`inline`/`split`), font size 10–24, word wrap
+  on/off, auto refresh, sidebar visibility/width, bottom-panel visibility/height, drawer
+  height and floating geometry. Invalid fields fall back individually; a corrupt document
+  falls back entirely. Open workbenches offer Apply now or Later after a placement change.
+- Placement B and C geometry persists. DSH 0.2.2-rc.5 owns the official right-sidebar
+  width preference and resets it on reload, so the stored `dockWidth` does not drive the
+  dock's live width yet.
+- All client-visible copy is English and lives in `src/client/strings.js`; a test rejects
+  CJK characters in client, host and shared source. The shell uses DSH theme tokens for
+  light and dark surfaces. No CDN or external network asset is used by the workbench.
+
 ## Build and release
 
-- `pnpm build` runs each package's `scripts/build.mjs`, which uses esbuild with `react`/`react-dom` external (resolved by DSH's browser module loader) and bundles xterm into the Terminal client. Output is wrapped for `window.__ModuleLoader__.load({ id, factory })`.
-- `client.js` is committed and published. CI rebuilds and fails on drift (`git diff --exit-code`).
+- `pnpm build` runs each package's `scripts/build.mjs`, which uses esbuild with `react`/`react-dom` external (resolved by DSH's browser module loader). The Terminal client bundles xterm; the Code client bundles its own code plus xterm, marked and DOMPurify, and receives React from DSH. Monaco Editor and PDF.js are served as local Host assets from runtime dependencies. Output is wrapped for `window.__ModuleLoader__.load({ id, factory })`.
+- `client.js` is committed and published. CI rebuilds and fails on drift (`git diff --exit-code`); the root `check:built` script covers all three packages' client bundles.
 - `pnpm check:pack` runs `npm pack --dry-run` and asserts required files are present and tests are absent.
 - Packages are published to the public npm registry at the same version as the repository tag; community index listing is handled separately through the Open Plugin Market.
 
 ## Trust boundaries
 
-- Both plugins are owner-only and rely on DSH's authenticated browser connection. Neither opens a network listener or sends telemetry.
+- All plugins are owner-only and rely on DSH's authenticated browser connection. None opens a network listener or sends telemetry.
 - The Files plugin intentionally exposes the host filesystem; the Terminal plugin intentionally exposes a real shell and folder-picker file actions. Both run with the host user's privileges and are documented as such in `SECURITY.md`.
+- DSH Code resolves its workspace from the active session and confines filesystem, search and Git operations to that workspace through `src/host/paths.js` and repository mapping in `src/host/git.js`. Its JSON routes, asset streams, preview/download/upload routes and SSE endpoint are gated by the owner-only DSH connection; Git runs as argument arrays without a shell. Previews and Markdown sanitization keep untrusted content off the Harness origin.
 - Browser code must not import Node built-ins; host code must not trust browser-supplied paths for authorization decisions (authorization is the owner-only connection itself, and path validation is aimed at input correctness, not privilege separation).

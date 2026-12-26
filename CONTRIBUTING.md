@@ -13,12 +13,13 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` runs ESLint, Prettier's check, unit/metadata tests, both esbuild builds, an artifact-drift check, and an npm pack dry-run. Use `pnpm format` before committing and `pnpm build` whenever you change `src/` in a package; commit the resulting `client.js`.
+`pnpm verify` runs ESLint, Prettier's check, unit/metadata tests, all esbuild builds, an artifact-drift check, and an npm pack dry-run. Use `pnpm format` before committing and `pnpm build` whenever you change `src/` in a package; commit the resulting `client.js`.
 
 ## Project layout
 
 - `packages/dsh-system-terminal` — DSH System Terminal plugin.
 - `packages/dsh-system-files` — DSH System Files plugin.
+- `packages/dsh-system-code` — DSH Code workbench plugin.
 - `site/` — static GitHub Pages site. It has no build step and no external runtime dependency.
 - `docs/` — architecture and testing notes.
 
@@ -27,7 +28,7 @@ Each plugin package follows the DSH bundle layout:
 - `package.json` declares `dsh.bundle.patch` (the profile layer) and `dsh.client` (the browser plugin).
 - `cordis.patch.yml` inserts the host plugin row.
 - `index.js` is the host half (Node ESM).
-- `src/client.jsx` is the browser half; `scripts/build.mjs` turns it into `client.js` in the `window.__ModuleLoader__` format DSH serves.
+- `src/client.jsx` or `src/client/index.jsx` is the browser half; `scripts/build.mjs` turns it into `client.js` in the `window.__ModuleLoader__` format DSH serves.
 - `test/` holds Node tests for pure helpers and package guarantees.
 
 ## Adding a plugin or package

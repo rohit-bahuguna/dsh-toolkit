@@ -514,7 +514,8 @@ code {
   font-weight: 550;
 }
 
-.files-shot {
+.files-shot,
+.plugin-card-wide {
   grid-column: 1 / -1;
 }
 

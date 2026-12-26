@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PDF preview</title>
+    <style nonce="__CSP_NONCE__">
+      :root {
+        color-scheme: light;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        background: #f3f4f6;
+        color: #1f2328;
+        font:
+          13px/1.4 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      #toolbar {
+        flex: 0 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        background: #ffffff;
+        border-bottom: 1px solid #d0d7de;
+      }
+      button {
+        min-height: 28px;
+        padding: 0 10px;
+        border: 1px solid #d0d7de;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #1f2328;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover:not(:disabled) {
+        background: #f3f4f6;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid #4d6bfe;
+        outline-offset: 1px;
+      }
+      #pageInfo,
+      #zoomLabel {
+        min-width: 72px;
+        color: #57606a;
+      }
+      #status {
+        margin-left: auto;
+        color: #57606a;
+      }
+      #view {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 16px;
+        box-sizing: border-box;
+      }
+      canvas {
+        display: block;
+        background: #ffffff;
+        box-shadow: 0 1px 6px rgba(15, 23, 42, 0.25);
+      }
+      #message {
+        max-width: 420px;
+        padding: 24px;
+        text-align: center;
+        color: #57606a;
+        line-height: 1.5;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+        }
+        body {
+          background: #1a1a1b;
+          color: #f3f4f6;
+        }
+        #toolbar {
+          background: #232324;
+          border-bottom-color: #3a3a3c;
+        }
+        button {
+          background: #232324;
+          border-color: #4a4a4c;
+          color: #f3f4f6;
+        }
+        button:hover:not(:disabled) {
+          background: #2e2e30;
+        }
+        #pageInfo,
+        #zoomLabel,
+        #status,
+        #message {
+          color: #b4b6ba;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="toolbar">
+      <button id="prev" type="button" aria-label="Previous page" title="Previous page">Previous</button>
+      <span id="pageInfo" aria-live="polite">Page 1 of 1</span>
+      <button id="next" type="button" aria-label="Next page" title="Next page">Next</button>
+      <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out">Zoom out</button>
+      <span id="zoomLabel">100%</span>
+      <button id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in">Zoom in</button>
+      <span id="status" role="status"></span>
+    </div>
+    <div id="view">
+      <canvas id="canvas" role="img" aria-label="PDF page"></canvas>
+      <div id="message" hidden></div>
+    </div>
+    <script type="module" nonce="__CSP_NONCE__">
+      const params = new URLSearchParams(location.search)
+      const sessionId = params.get('sessionId') || ''
+      const filePath = params.get('path') || ''
+      const canvas = document.getElementById('canvas')
+      const context = canvas.getContext('2d')
+      const message = document.getElementById('message')
+      const status = document.getElementById('status')
+      const pageInfo = document.getElementById('pageInfo')
+      const zoomLabel = document.getElementById('zoomLabel')
+      const prevButton = document.getElementById('prev')
+      const nextButton = document.getElementById('next')
+      const zoomInButton = document.getElementById('zoomIn')
+      const zoomOutButton = document.getElementById('zoomOut')
+      const view = document.getElementById('view')
+      let pdf = null
+      let pageNumber = 1
+      let zoom = 1
+      let renderTask = null
+      let renderSequence = 0
+      let resizeTimer = 0
+
+      function setStatus(text) {
+        status.textContent = text
+      }
+      function showError() {
+        setStatus('')
+        canvas.hidden = true
+        message.hidden = false
+        message.textContent =
+          'The PDF could not be displayed. It may be damaged, password-protected or use an unsupported feature.'
+        prevButton.disabled = true
+        nextButton.disabled = true
+        zoomInButton.disabled = true
+        zoomOutButton.disabled = true
+      }
+      function updateControls() {
+        const total = pdf === null ? 1 : pdf.numPages
+        pageInfo.textContent = 'Page ' + pageNumber + ' of ' + total
+        zoomLabel.textContent = Math.round(zoom * 100) + '%'
+        prevButton.disabled = pdf === null || pageNumber <= 1
+        nextButton.disabled = pdf === null || pageNumber >= total
+        zoomInButton.disabled = zoom >= 3
+        zoomOutButton.disabled = zoom <= 0.5
+      }
+      function fitScale(page) {
+        const base = page.getViewport({ scale: 1 })
+        return Math.max(0.25, Math.min(3, (view.clientWidth - 32) / base.width))
+      }
+      async function render() {
+        if (pdf === null) return
+        const sequence = ++renderSequence
+        if (renderTask !== null) {
+          renderTask.cancel()
+          renderTask = null
+        }
+        const page = await pdf.getPage(pageNumber)
+        if (sequence !== renderSequence) return
+        const scale = fitScale(page) * zoom
+        const viewport = page.getViewport({ scale })
+        const ratio = window.devicePixelRatio || 1
+        canvas.width = Math.max(1, Math.floor(viewport.width * ratio))
+        canvas.height = Math.max(1, Math.floor(viewport.height * ratio))
+        canvas.style.width = Math.floor(viewport.width) + 'px'
+        canvas.style.height = Math.floor(viewport.height) + 'px'
+        const task = page.render({
+          canvasContext: context,
+          viewport,
+          transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null
+        })
+        renderTask = task
+        try {
+          await task.promise
+        } catch (error) {
+          if (error && error.name === 'RenderingCancelledException') return
+          throw error
+        }
+        if (sequence !== renderSequence) return
+        renderTask = null
+        canvas.hidden = false
+        message.hidden = true
+        updateControls()
+      }
+      function rerender() {
+        render().catch(showError)
+      }
+      prevButton.addEventListener('click', function () {
+        if (pageNumber <= 1) return
+        pageNumber -= 1
+        rerender()
+      })
+      nextButton.addEventListener('click', function () {
+        if (pdf === null || pageNumber >= pdf.numPages) return
+        pageNumber += 1
+        rerender()
+      })
+      zoomInButton.addEventListener('click', function () {
+        zoom = Math.min(3, zoom + 0.25)
+        updateControls()
+        rerender()
+      })
+      zoomOutButton.addEventListener('click', function () {
+        zoom = Math.max(0.5, zoom - 0.25)
+        updateControls()
+        rerender()
+      })
+      window.addEventListener('resize', function () {
+        clearTimeout(resizeTimer)
+        resizeTimer = setTimeout(function () {
+          rerender()
+        }, 120)
+      })
+
+      async function main() {
+        setStatus('Loading PDF...')
+        updateControls()
+        if (sessionId === '' || filePath === '') throw new Error('missing file')
+        const pdfjs = await import('./build/pdf.mjs')
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL('./build/pdf.worker.mjs', import.meta.url).href
+        const fileUrl =
+          '/dsh-code/preview/file?sessionId=' + encodeURIComponent(sessionId) + '&path=' + encodeURIComponent(filePath)
+        const loadingTask = pdfjs.getDocument({
+          url: fileUrl,
+          cMapUrl: new URL('./cmaps/', import.meta.url).href,
+          cMapPacked: true,
+          standardFontDataUrl: new URL('./standard_fonts/', import.meta.url).href
+        })
+        pdf = await loadingTask.promise
+        setStatus('')
+        updateControls()
+        await render()
+      }
+      main().catch(showError)
+    </script>
+  </body>
+</html>

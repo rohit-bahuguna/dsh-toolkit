@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const repository = 'git+https://github.com/rohit-bahuguna/dsh-toolkit'
-const names = ['dsh-system-files', 'dsh-system-terminal']
+const names = ['dsh-system-files', 'dsh-system-terminal', 'dsh-system-code']
 const requiredArtifacts = [
   'package.json',
   'README.md',

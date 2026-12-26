@@ -24,7 +24,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "pnpm --recursive run test && node --test tests/*.test.mjs",
-    "check:built": "git diff --exit-code -- packages/dsh-system-terminal/client.js packages/dsh-system-files/client.js",
+    "check:built": "git diff --exit-code -- packages/dsh-system-terminal/client.js packages/dsh-system-files/client.js packages/dsh-system-code/client.js",
     "check:pack": "node scripts/check-pack.mjs",
     "verify": "pnpm lint && pnpm format:check && pnpm test && pnpm build && pnpm check:built && pnpm check:pack"
   },

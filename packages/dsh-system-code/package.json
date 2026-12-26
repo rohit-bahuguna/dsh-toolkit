@@ -1,0 +1,77 @@
+{
+  "name": "dsh-system-code",
+  "version": "0.1.1",
+  "description": "A VS Code-style workbench beside the chat for DeepSeek Harness: browse and edit the active workspace, review uncommitted changes and diffs, search and preview files without leaving DSH.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "code",
+    "editor",
+    "monaco",
+    "git",
+    "workbench"
+  ],
+  "license": "MIT",
+  "author": "Rohit Bahuguna",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rohit-bahuguna/dsh-toolkit.git",
+    "directory": "packages/dsh-system-code"
+  },
+  "homepage": "https://rohit-bahuguna.github.io/dsh-toolkit/#code",
+  "bugs": {
+    "url": "https://github.com/rohit-bahuguna/dsh-toolkit/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "src",
+    "scripts"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-api-terminal-controller"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "devDependencies": {
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "dompurify": "3.5.2",
+    "esbuild": "0.28.2",
+    "marked": "18.4.4"
+  },
+  "dependencies": {
+    "monaco-editor": "0.52.2",
+    "pdfjs-dist": "4.10.38"
+  }
+}

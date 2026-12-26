@@ -9,6 +9,7 @@ DSH Toolkit is developed in the open and released from this repository.
 | Repository          | `rohit-bahuguna/dsh-toolkit` (GitHub)                      |
 | Terminal plugin     | `packages/dsh-system-terminal` → npm `dsh-system-terminal` |
 | Files plugin        | `packages/dsh-system-files` → npm `dsh-system-files`       |
+| Code plugin         | `packages/dsh-system-code` → npm `dsh-system-code`         |
 | Website             | `site/` → the repository's GitHub Pages site               |
 | Agent guide         | [`AGENTS.md`](../AGENTS.md)                                |
 | Machine-local notes | `AGENTS.local.md` (optional, git-ignored; never commit it) |
@@ -32,9 +33,10 @@ If you want to try an unreleased change in your **real** Harness before npm, tel
 cat "${DSH_HOME:-$HOME/.dsh}/profiles/web/package.json"
 npm view dsh-system-terminal version
 npm view dsh-system-files version
+npm view dsh-system-code version
 ```
 
-The profile manifest lists both the dependencies and the enabled `dsh.profile.bundles`.
+The profile manifest lists the dependencies and the enabled `dsh.profile.bundles`.
 
 ## Adding a new tool
 
@@ -45,7 +47,7 @@ A new DSH plugin, skill or guide is added to this repository as its own package 
 1. `pnpm verify` in the repository.
 2. Pack and test in an isolated Harness (see [testing.md](testing.md)).
 3. `npm publish --access public` from the changed package directory, then confirm `npm view <package> version` shows the new version as `latest`. New releases may briefly pass through a processing stage; wait instead of republishing.
-4. `git push origin main`, tag `v<version>`, and create the GitHub release.
+4. `git push origin main`, tag the release (`v<version>` when free, or a package-prefixed tag such as `dsh-system-code-v<version>` when another package already uses that version), and create the GitHub release.
 5. Update any open Open Plugin Market listing with the new version.
 6. If the maintainer asks, switch their profile to the npm package version and reload the browser.
 

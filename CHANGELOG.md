@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [dsh-system-code 0.1.1] - 2026-12-26
+
+### Fixed
+
+- Package README: restore the complete README with known limitations, development/test commands and third-party attribution in the published package.
+
+## [dsh-system-code 0.1.0] - 2026-12-26
+
+### Added
+
+- `dsh-system-code` 0.1.0: a VS Code-style workbench beside the chat for the active DSH workspace.
+  - **Shell and placements:** Code sidebar entry, official right-side dock (default A), movable/resizable floating window (B) with minimize/restore, bottom drawer (C), separate tab (D), narrow-screen fallback, persisted settings, geometry, light/dark DSH themes, focus-trapped dialogs, English-only copy and keyboard shortcuts.
+  - **Explorer and editing:** lazy workspace tree with ignored directories and symlink markers; file/folder create, rename, delete, upload/download; per-tab local Monaco models with BOM/CRLF and revision tracking; read-only binary, oversized and unsupported-encoding states; save conflict protection; safe draft prompts for close, placement change and tab switch.
+  - **Search and navigation:** workspace search with case/whole-word/regex and include/exclude filters, cancellation and revision-checked replace; Quick Open; Command Palette; split editor; go-to-line.
+  - **Source Control and Git:** multi-repository discovery, grouped working-tree status, staged/unstaged/commit/untracked diffs, inline and side-by-side modes, binary/oversized notices, commit history and detail; stage/unstage/discard/stage-all/commit, branches, fetch, fast-forward-only pull and push with confirmations. Git runs as argument arrays without a shell; dirty branch switching and out-of-workspace staging are refused.
+  - **Terminal and previews:** bottom panel reuses DSH's official terminal controller at the workspace root; sanitized Markdown, image, SVG and local PDF.js previews; external assets are not fetched.
+  - **Host and safety:** owner-only JSON and streaming routes, workspace-confined filesystem and Git path mapping, size/time caps, local Monaco and PDF.js assets, no telemetry or external services, and no runtime install scripts.
+  - **Tests:** Node unit/integration tests for path guards, filesystem/search APIs, Git integration against a local bare remote, settings, protocol envelopes and reconnect/fallback behavior, plus isolated packed-tarball browser end-to-end checks for all seven phases.
+
 ## [0.3.0] - 2026-12-25
 
 ### Added

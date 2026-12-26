@@ -7,14 +7,14 @@
     <title>DSH Toolkit — plugins for DeepSeek Harness</title>
     <meta
       name="description"
-      content="Open-source plugins for DeepSeek Harness: a real system terminal and a full file manager in the sidebar. MIT licensed, community project."
+      content="Open-source plugins for DeepSeek Harness: a real system terminal, a full file manager and the DSH Code workbench. MIT licensed, community project."
     />
     <link rel="canonical" href="https://rohit-bahuguna.github.io/dsh-toolkit/" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="DSH Toolkit — plugins for DeepSeek Harness" />
     <meta
       property="og:description"
-      content="A real system terminal and a full file manager for DeepSeek Harness. Open source, MIT licensed."
+      content="A real system terminal, a full file manager and the DSH Code workbench for DeepSeek Harness. Open source, MIT licensed."
     />
     <meta property="og:url" content="https://rohit-bahuguna.github.io/dsh-toolkit/" />
     <meta property="og:image" content="https://rohit-bahuguna.github.io/dsh-toolkit/assets/screenshots/terminal.png" />
@@ -62,8 +62,9 @@
           <p class="eyebrow">Community project · MIT License</p>
           <h1>Practical tools for <span>DeepSeek Harness</span>.</h1>
           <p class="lede">
-            DSH Toolkit is an open-source home for plugins and guides that make DeepSeek Harness more useful. The first
-            two packages add a real system terminal and a full file manager to the left sidebar.
+            DSH Toolkit is an open-source home for plugins and guides that make DeepSeek Harness more useful. Three
+            packages add a real system terminal, a full file manager and the DSH Code workspace workbench beside the
+            chat.
           </p>
           <div class="actions">
             <a class="button button-primary" href="#install">Install plugins</a>
@@ -89,8 +90,8 @@
       <section id="plugins" class="section container">
         <div class="section-head">
           <p class="eyebrow">Plugins</p>
-          <h2>Two tools, one sidebar.</h2>
-          <p>Each plugin is a separate npm package. Install one or both.</p>
+          <h2>Three tools, one toolkit.</h2>
+          <p>Each plugin is a separate npm package. Install the ones you need.</p>
         </div>
 
         <div class="plugin-grid">
@@ -157,6 +158,41 @@
             </div>
           </article>
 
+          <article class="card plugin-card plugin-card-wide" id="code">
+            <div class="plugin-title">
+              <img src="./assets/icon-code.svg" alt="" width="36" height="36" />
+              <div>
+                <h3>DSH System Code</h3>
+                <p class="package-name">npm install <code>dsh-system-code</code></p>
+              </div>
+            </div>
+            <p class="card-lede">
+              A VS Code-style workbench for the active Harness workspace, in the dock, a floating window, a bottom
+              drawer or a separate tab.
+            </p>
+            <ul class="feature-list">
+              <li>
+                File tree, local Monaco editing with conflict-checked saves, search and replace, and workspace file
+                operations
+              </li>
+              <li>
+                Source Control with grouped changes, inline/side-by-side diffs, history, stage, commit, branches, fetch,
+                pull and push
+              </li>
+              <li>Quick Open, Command Palette, split editor, terminal reuse, Markdown, image and local PDF previews</li>
+              <li>
+                Four placements, a narrow-screen fallback, English-only UI, dark theme support, safe draft prompts and
+                no external network assets
+              </li>
+            </ul>
+            <div class="card-foot">
+              <a href="https://github.com/rohit-bahuguna/dsh-toolkit/blob/main/packages/dsh-system-code/README.md"
+                >Documentation</a
+              >
+              <a href="https://www.npmjs.com/package/dsh-system-code">npm</a>
+            </div>
+          </article>
+
           <figure class="shot files-shot">
             <img
               src="./assets/screenshots/files.png"
@@ -184,9 +220,11 @@
                 <pre
                   class="code"
                   data-code="dsh plugin --profile web add dsh-system-terminal
-dsh plugin --profile web add dsh-system-files"
+dsh plugin --profile web add dsh-system-files
+dsh plugin --profile web add dsh-system-code"
                 ><code>dsh plugin --profile web add dsh-system-terminal
-dsh plugin --profile web add dsh-system-files</code><button class="copy" type="button" aria-label="Copy install commands">Copy</button></pre>
+dsh plugin --profile web add dsh-system-files
+dsh plugin --profile web add dsh-system-code</code><button class="copy" type="button" aria-label="Copy install commands">Copy</button></pre>
                 <p>Or add the package names from the <strong>Plugins</strong> page in the Web UI.</p>
               </div>
             </div>
@@ -224,14 +262,16 @@ dsh plugin --profile web add dsh-system-files</code><button class="copy" type="b
             <p>
               DSH System Files reads and writes anything the DSH process user can reach. DSH System Terminal opens a
               real shell as that same user, with whatever privileges that account has (including <code>sudo</code> or
-              Docker if configured).
+              Docker if configured). DSH Code reads and writes files in the active workspace, runs local Git actions and
+              uses the user's configured Git remotes.
             </p>
           </div>
           <div class="card info-card">
             <h3>How access is protected</h3>
             <p>
-              Both plugins are owner-only and use the authenticated DeepSeek Harness connection. They add no external
-              service, no telemetry and no stored credentials. Keep access to your Harness profile protected.
+              All three plugins are owner-only and use the authenticated DeepSeek Harness connection. They add no
+              external service, no telemetry and no stored credentials. DSH Code blocks workspace escapes and external
+              preview assets. Keep access to your Harness profile protected.
             </p>
           </div>
           <div class="card info-card">

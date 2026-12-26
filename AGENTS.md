@@ -8,6 +8,7 @@ Read this before changing anything in this repository. It is the working agreeme
 - Packages and public npm names:
   - `packages/dsh-system-terminal` → **`dsh-system-terminal`**
   - `packages/dsh-system-files` → **`dsh-system-files`**
+  - `packages/dsh-system-code` → **`dsh-system-code`**
 - GitHub Pages site: `site/` → https://rohit-bahuguna.github.io/dsh-toolkit/ (deployed by `.github/workflows/pages.yml`).
 - The repository is public. Keep tracked files generic: no personal machine paths, private test-harness details, profile contents, credentials, cookies or machine-specific ports. Machine-local notes belong in an untracked `AGENTS.local.md` / `CLAUDE.local.md` overlay (DSH loads those after this file) or in the maintainer's local Harness configuration.
 - A running Harness may have the published npm packages installed. Never edit files under a Harness profile's `node_modules/`; make changes here, release them, and let the install come from npm.
