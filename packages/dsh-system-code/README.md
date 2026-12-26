@@ -2,7 +2,7 @@
 
 A VS Code-style workbench beside the chat for DeepSeek Harness (DSH). It works on the active chat session's workspace and is designed to show uncommitted changes and diffs without leaving the Harness.
 
-> **Status: v1.0, version 0.1.1, published on npm.** Install with `dsh plugin --profile web add dsh-system-code`.
+> **Status: v1.0, version 0.1.2, published on npm.** Install with `dsh plugin --profile web add dsh-system-code`.
 
 ## What DSH Code provides
 
@@ -128,3 +128,7 @@ Design reference: `docs/plans/dsh-code-v1.md` in the DSH Toolkit repository. The
 ## Third-party assets and licenses
 
 DSH Code is MIT licensed. Its browser bundle includes third-party code served locally by the Host, including Monaco Editor (MIT), PDF.js (Apache-2.0), marked (MIT), DOMPurify (MPL-2.0 OR Apache-2.0) and, when the terminal panel is used, xterm.js and its Fit addon (MIT). See the repository [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) for attributions. No third-party plugin code was copied into this package.
+
+## License
+
+MIT © Rohit Bahuguna. Third-party notices are in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).

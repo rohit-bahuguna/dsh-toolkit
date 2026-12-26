@@ -66,6 +66,8 @@ The final DSH Code 0.1.0 tarball (pre-publish) was installed into a fresh dispos
 
 The published **0.1.1** package was installed from the public npm registry (`dsh plugin --profile web add dsh-system-code@0.1.1`) into a fresh isolated profile and re-tested across the ten Phase 2–7 suites: phases 2–3 **35/35**, phases 4–5 **49/49**, navigation/file operations **34/34**, settings/placements **28/28**, terminal/previews **27/27**, Git sync **10/10**, conflict **8/8**, multi-repository **10/10**, security routes **13/13** and edge states **6/6** — **220/220** checks. The final bundle was 1,011,289 bytes generated from source; the packed 0.1.1 tarball was 341,866 bytes (73 files, 1,564,665 bytes unpacked). Expected handled network responses were not counted as console failures.
 
+The **0.1.2** patch restored the MIT copyright footer (`MIT © Rohit Bahuguna`) in the packaged README so the Harness plugin-details page displays the author. `pnpm verify` passes, and the live profile was updated to the npm-installed 0.1.2 package and checked through the Harness plugin-details view. The 0.1.2 bundle is 1,011,289 bytes; the packed tarball is 341,902 bytes (73 files, 1,564,784 bytes unpacked).
+
 ## Reproducing browser checks
 
 Automated browser tests need a DSH Web instance you are willing to run in isolation. Set a throwaway `DSH_HOME`, start DSH from a test workspace, authenticate through the launch URL and drive Chromium with Playwright. Do not run shell/file mutation checks against a production profile. The repository's automated CI does not launch DSH; it covers build, static, unit and package guarantees so it stays fast and deterministic.

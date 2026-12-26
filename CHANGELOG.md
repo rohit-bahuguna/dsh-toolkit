@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [dsh-system-code 0.1.2] - 2026-12-26
+
+### Fixed
+
+- Plugin details: restore the MIT copyright footer (`Rohit Bahuguna`) in the packaged README so the Harness plugin details page shows the author.
+
 ## [dsh-system-code 0.1.1] - 2026-12-26
 
 ### Fixed

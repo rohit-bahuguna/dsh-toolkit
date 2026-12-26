@@ -1,6 +1,6 @@
 {
   "name": "dsh-system-code",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A VS Code-style workbench beside the chat for DeepSeek Harness: browse and edit the active workspace, review uncommitted changes and diffs, search and preview files without leaving DSH.",
   "keywords": [
     "deepseek-harness",

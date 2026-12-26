@@ -42,7 +42,7 @@ var React23 = __toESM(require("react"), 1);
 
 // src/shared/protocol.js
 var PACKAGE_NAME = "dsh-system-code";
-var VERSION = "0.1.1";
+var VERSION = "0.1.2";
 var API_PREFIX = "/api/dsh-code";
 var STREAM_PREFIX = "/dsh-code";
 var SETTINGS_KEY = "dsh-code:settings:v1";

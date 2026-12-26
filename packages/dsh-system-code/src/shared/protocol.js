@@ -6,7 +6,7 @@
  * connection admits only the owner Peer before a route handler runs.
  */
 export const PACKAGE_NAME = 'dsh-system-code'
-export const VERSION = '0.1.1'
+export const VERSION = '0.1.2'
 
 /** Mounted by DSH's owner-only connection fetch registry. */
 export const API_PREFIX = '/api/dsh-code'
