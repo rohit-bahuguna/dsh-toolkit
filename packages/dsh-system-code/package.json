@@ -71,7 +71,7 @@
     "marked": "18.4.4"
   },
   "dependencies": {
-    "monaco-editor": "0.52.2",
+    "monaco-editor": "0.58.0",
     "pdfjs-dist": "4.10.38"
   }
 }
